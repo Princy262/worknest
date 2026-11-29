@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { useDispatch, useSelector } from 'react-redux';
-import { Navigate, useLocation } from 'react-router-dom';
+import { Link, Navigate, useLocation } from 'react-router-dom';
 import { loginUser, clearError } from '../features/auth/authSlice';
 import FormField from '../components/FormField';
 import PasswordField from '../components/PasswordField';
@@ -108,6 +108,12 @@ const LoginPage = () => {
               autoComplete="current-password"
               required
             />
+
+            <div className="text-right -mt-2">
+              <Link to="/forgot-password" className="text-sm font-medium text-primary hover:text-primary-hover">
+                Forgot password?
+              </Link>
+            </div>
 
             <button
               type="submit"

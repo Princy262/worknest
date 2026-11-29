@@ -28,6 +28,11 @@ export const protect = async (req, res, next) => {
     return res.status(401).json({ message: 'Account not available' });
   }
 
+  // A login created before the last password change is no longer valid
+  if (user.passwordChangedAt && decoded.iat * 1000 < user.passwordChangedAt.getTime()) {
+    return res.status(401).json({ message: 'Your password was changed. Please log in again.' });
+  }
+
   // Users of an inactive company are locked out (the Platform Owner has no company)
   if (user.company) {
     const company = await Company.findById(user.company).select('status');

@@ -41,6 +41,12 @@ const userSchema = new mongoose.Schema(
       type: Boolean,
       default: true,
     },
+    passwordChangedAt: { type: Date }, // logins created before this moment stop working
+    passwordResetTokenHash: { type: String, select: false }, // hash of the emailed reset token
+    passwordResetExpires: { type: Date, select: false }, // when that token stops working
+    resetRequestCount: { type: Number, default: 0 }, // reset emails requested in the current hour
+    resetRequestWindowStart: { type: Date }, // when that hour started
+    passwordResetAttempts: { type: Number, default: 0 }, // "same as current password" tries on the current link
 
     // ----- Role and position -----
     role: {
@@ -102,6 +108,9 @@ userSchema.index(
 userSchema.pre('save', async function () {
   if (!this.isModified('password')) return;
   this.password = await bcrypt.hash(this.password, 10);
+  // Older logins stop working. The one second head start lets the login created right
+  // after this change (for example after "Change password") still pass.
+  this.passwordChangedAt = new Date(Date.now() - 1000);
 });
 
 // Used at login: compares a typed password with the stored hash.
@@ -109,10 +118,15 @@ userSchema.methods.matchPassword = async function (enteredPassword) {
   return bcrypt.compare(enteredPassword, this.password);
 };
 
-// Make sure the password hash never appears when a user is sent as JSON.
+// Make sure secrets never appear when a user is sent as JSON.
 userSchema.set('toJSON', {
   transform: (doc, ret) => {
     delete ret.password;
+    delete ret.passwordResetTokenHash;
+    delete ret.passwordResetExpires;
+    delete ret.resetRequestCount;
+    delete ret.resetRequestWindowStart;
+    delete ret.passwordResetAttempts;
     return ret;
   },
 });

@@ -15,6 +15,8 @@ import TeamsPage from './pages/TeamsPage';
 import CompanyPage from './pages/CompanyPage';
 import CompaniesPage from './pages/CompaniesPage';
 import NotFoundPage from './pages/NotFoundPage';
+import ForgotPasswordPage from './pages/ForgotPasswordPage';
+import ResetPasswordPage from './pages/ResetPasswordPage';
 
 const { PLATFORM_OWNER, COMPANY_HEAD, DEPT_HEAD, TEAM_MANAGER } = ROLES;
 
@@ -31,6 +33,8 @@ function App() {
       <Route path="/login" element={<LoginPage />} />
 
       {/* Everything inside here requires login */}
+      <Route path="/forgot-password" element={<ForgotPasswordPage />} />
+      <Route path="/reset-password" element={<ResetPasswordPage />} />
       <Route element={<ProtectedRoute />}>
         <Route path="/change-password" element={<ChangePasswordPage />} />
 
