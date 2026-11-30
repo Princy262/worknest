@@ -1,11 +1,15 @@
 import rateLimit from 'express-rate-limit';
 
+// The automated tests send hundreds of requests, so the limits are switched off while testing.
+const skip = () => process.env.NODE_ENV === 'test';
+
 // Strict limit for anything where someone could guess a password.
 export const loginLimiter = rateLimit({
   windowMs: 15 * 60 * 1000, // the time window: 15 minutes
   limit: 10, // allowed attempts per IP in that window
   skipSuccessfulRequests: true, // successful logins don't count, only failures
-  standardHeaders: 'draft-7', // adds RateLimit-* headers so clients can see the limit
+  skip,
+  standardHeaders: 'draft-7',
   legacyHeaders: false,
   message: { message: 'Too many login attempts. Please try again in 15 minutes.' },
 });
@@ -14,6 +18,7 @@ export const loginLimiter = rateLimit({
 export const forgotPasswordLimiter = rateLimit({
   windowMs: 60 * 60 * 1000,
   limit: 5,
+  skip,
   standardHeaders: 'draft-7',
   legacyHeaders: false,
   message: { message: 'Too many reset requests. Please try again later.' },
@@ -24,6 +29,7 @@ export const resetPasswordLimiter = rateLimit({
   windowMs: 15 * 60 * 1000,
   limit: 10,
   skipSuccessfulRequests: true,
+  skip,
   standardHeaders: 'draft-7',
   legacyHeaders: false,
   message: { message: 'Too many attempts. Please try again in 15 minutes.' },
@@ -33,6 +39,7 @@ export const resetPasswordLimiter = rateLimit({
 export const apiLimiter = rateLimit({
   windowMs: 15 * 60 * 1000,
   limit: 1000,
+  skip,
   standardHeaders: 'draft-7',
   legacyHeaders: false,
   message: { message: 'Too many requests. Please slow down and try again later.' },
