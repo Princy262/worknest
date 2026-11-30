@@ -1,5 +1,7 @@
 # WorkNest
 
+[![Tests](https://github.com/Princy262/worknest/actions/workflows/test.yml/badge.svg)](https://github.com/Princy262/worknest/actions/workflows/test.yml)
+
 A **hierarchical employee management system** with role-based and hierarchy-based access control, built with the MERN stack. Every person sees and manages only what their position in the company allows, and each company's data is fully isolated from every other company.
 
 **Live demo:** https://worknest-sooty.vercel.app
@@ -33,19 +35,21 @@ Platform Owner  (belongs to no company)
 - **No public sign-up.** Every account is created by someone above that person.
 - **Server-made usernames:** first name + employee ID (for example `Rahul123`).
 - **Temporary passwords** from a built-in generator (secure randomness, adjustable length and character groups), shown once, with a **forced password change** on first login.
-- **Password reset:** managers can reset the password of anyone below them, and the Platform Owner can reset a Company Head's. The person must choose a new password at their next login.
+- **Forgot password:** an emailed link that works once and expires after 15 minutes. The new password must differ from the current one, and the answer is identical whether or not the account exists.
+- **Password reset by a manager:** managers can reset the password of anyone below them, and the Platform Owner can reset a Company Head's. The person must choose a new password at their next login.
+- **Sessions end when a password changes:** any older login stops working, after a reset or a change.
 - **Self-service profile:** employees edit their own contact information and password. Everything else is locked.
 - **Search, filters and paging** that always respect the viewer's scope, plus direct profile lookups that return "not found" outside it.
 - **A different menu and dashboard for each role.**
 - **Multi-company support** with full data isolation, and the ability to deactivate a whole company.
-- **Security basics:** JWT in HTTP-only cookies, bcrypt hashing, rate-limited login, helmet headers.
+- **Security basics:** JWT in HTTP-only cookies, bcrypt hashing, rate-limited login and reset routes, helmet headers.
 - **Polish:** responsive layout with a mobile menu, session-expiry handling, a friendly cold-start screen, and a 404 page.
 
 ## Screens
 
 | Screen | Who |
 |---|---|
-| Login, Change password | Everyone |
+| Login, Forgot password, Reset password, Change password | Everyone |
 | Dashboard, My Profile | Everyone (Employees go straight to My Profile) |
 | Employees: search, filter, add, edit, deactivate, reset password | Company Head, Dept Head, Team Manager |
 | Departments: create, rename, delete, see heads and teams | Company Head |
@@ -60,7 +64,26 @@ Platform Owner  (belongs to no company)
 | Frontend | React, Vite, Tailwind CSS, React Router, Redux Toolkit, Axios, lucide-react |
 | Backend | Node.js, Express, JWT, bcryptjs, helmet, express-rate-limit, morgan, cors, cookie-parser |
 | Database | MongoDB Atlas, Mongoose |
+| Email | Brevo (HTTPS email API) |
+| Testing and CI | Vitest, Supertest, MongoDB Memory Server, GitHub Actions |
 | Hosting | Vercel (frontend), Render (backend) |
+
+## Testing
+
+The backend has **N automated tests**. They use Vitest and Supertest against an in-memory MongoDB, so no real database, secret or email service is touched. They check, role by role:
+
+- who can open whose profile, and who appears in each person's list, including search and filter tricks
+- who can edit, deactivate and reset whom, and that every blocked attempt changes nothing
+- that nobody can create a role at or above their own, or place someone in another company
+- login, the forced password change, and changing a password
+- the whole forgot-password flow: single-use and expiring links, hashed tokens, rate limits, and older sessions ending
+
+```bash
+cd backend
+npm test
+```
+
+The same tests run automatically on every push through GitHub Actions (see the badge at the top).
 
 ## Getting started
 
@@ -101,6 +124,8 @@ npm run dev
 
 In development, Vite forwards every `/api` request to the backend on port 5000, so no frontend configuration is needed.
 
+Without the email settings below, "Forgot password" still works locally: the reset link is printed in the backend terminal instead of being emailed.
+
 ### Sample logins (local only, after `npm run seed -- --sample`)
 
 All sample users have the password `Sample@1234`. The sample company must never be created on a public server.
@@ -125,8 +150,9 @@ Copy `backend/.env.example` to `backend/.env`.
 | `MONGO_URI` | MongoDB Atlas connection string, ending in the database name |
 | `JWT_SECRET` | Long random secret for signing login tokens. Use a different one in production. |
 | `JWT_EXPIRES_IN` | How long a login lasts (for example `1d`) |
-| `CLIENT_URL` | Address of the frontend |
+| `CLIENT_URL` | Address of the frontend. Reset links are built from it. |
 | `TRUST_PROXY_HOPS` | Production only: how many proxy addresses to skip when finding the visitor's real address, so the rate limiter counts each visitor separately |
+| `BREVO_API_KEY`, `MAIL_FROM_EMAIL`, `MAIL_FROM_NAME` | Email sending for password reset. The sender address must be verified with the email provider. Required in production. |
 | `PLATFORM_OWNER_NAME`, `_EMAIL`, `_USERNAME`, `_PASSWORD` | Used only by `npm run seed` to create the first account |
 
 The frontend needs no environment variables.
@@ -135,14 +161,17 @@ The frontend needs no environment variables.
 
 ```text
 backend/
++-- app.js          the Express app (used by the server and by the tests)
++-- server.js       entry point: connects to the database and starts listening
 +-- config/         database connection
 +-- models/         Company, User, Department, Team
 +-- controllers/    auth, platform, user, department, team logic
 +-- routes/         URL to controller mapping
 +-- middleware/     authentication, roles, errors, rate limiting
-+-- utils/          constants, access scope rules, token, username and password helpers
++-- utils/          constants, access scope rules, token, username, password and email helpers
 +-- seeds/          seed script
-+-- server.js       entry point
++-- scripts/        one-off scripts (for example sending a test email)
++-- tests/          automated tests and their helpers
 
 frontend/
 +-- vercel.json     forwards /api to the backend and serves the React app
@@ -154,6 +183,8 @@ frontend/
     +-- pages/          full screens
     +-- routes/         protected routes
     +-- utils/          formatting, password generator, debounce
+
+.github/workflows/test.yml    runs the backend tests on every push
 ```
 
 ## API overview
@@ -168,6 +199,8 @@ All routes start with `/api`. Request and response bodies are JSON.
 | POST | `/auth/logout` | Public | Clear the login cookie |
 | GET | `/auth/me` | Logged in | Current user |
 | PUT | `/auth/change-password` | Logged in | `currentPassword`, `newPassword` |
+| POST | `/auth/forgot-password` | Public | Email a single-use reset link (valid 15 minutes). The answer is the same whether or not the account exists. |
+| POST | `/auth/reset-password` | Public | Set a new password with the emailed `token` and `newPassword` |
 
 ### Platform (Platform Owner only)
 
@@ -206,11 +239,14 @@ All routes start with `/api`. Request and response bodies are JSON.
 
 ## Security notes
 
-- Access rules are enforced on the server, never only in the interface.
+- Access rules are enforced on the server, never only in the interface, and the automated tests check them against every role.
 - `role`, `company` and `username` are decided by the server and never trusted from the request body.
 - Requests for records outside your scope return 404, so IDs cannot be probed.
 - Passwords are hashed with bcrypt and never returned. Temporary passwords are shown once and never stored in plain text.
-- Login and password-change routes are rate limited, and the limiter identifies visitors by their real address behind the hosting proxies.
+- Reset links carry a random token. Only its hash is stored, it works once, and it expires after 15 minutes.
+- "Forgot password" gives the same answer for existing, unknown, inactive and switched-off accounts, and it is rate limited per account and per address.
+- Changing or resetting a password ends every older login session.
+- Login and password routes are rate limited, and the limiter identifies visitors by their real address behind the hosting proxies.
 - The login cookie is HTTP-only. In production, the frontend host forwards `/api` to the backend, so the browser only ever talks to one address and the cookie stays first-party.
 
 ## Deployment
@@ -220,20 +256,34 @@ All routes start with `/api`. Request and response bodies are JSON.
 | Frontend | Vercel. `frontend/vercel.json` forwards `/api` requests to the backend and sends every other address to the React app. |
 | Backend | Render (free web service). It sleeps after a quiet period, so the first request can take about a minute. |
 | Database | MongoDB Atlas, using a separate production database and user from development |
+| Email | Brevo's HTTPS API. The free Render plan blocks SMTP ports, so a web API is used instead. |
+| Tests | GitHub Actions runs the backend tests on every push and pull request |
 
 ```text
 Browser -> Vercel (React app)
 Browser -> Vercel /api/... -> Render (Express API) -> MongoDB Atlas
+                                      |
+                                      +-> Brevo (password reset emails)
 ```
 
 Every push to `main` redeploys the frontend and the backend automatically.
 
-## Known limitations and ideas
+## Known limitations
 
-- Credentials for new accounts are shown to the creator once and shared manually. There is no email sending yet.
+- New accounts still get a temporary password that the creator sees once and shares by hand. Email is used only for password reset.
+- Reset emails are sent from a free plan and may land in the spam folder.
 - A person's role, department or team cannot be changed after creation.
 - The free hosting plans cause a slow first load after inactivity.
-- There are no automated tests yet. Good candidates are the access-scope rules.
+
+## Planned
+
+These are ideas that are not built yet.
+
+- An audit log of who created, changed, deactivated or reset whom
+- Promotions and transfers, with history
+- A sandbox company so visitors can try each role
+- An "Ask WorkNest" assistant that answers only from data the signed-in person may see
+- Emailed invitations for new accounts
 
 ## Author
 
