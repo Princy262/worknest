@@ -70,13 +70,15 @@ Platform Owner  (belongs to no company)
 
 ## Testing
 
-The backend has **N automated tests**. They use Vitest and Supertest against an in-memory MongoDB, so no real database, secret or email service is touched. They check, role by role:
+The backend has **650 automated tests**. They use Vitest and Supertest against an in-memory MongoDB, so no real database, secret or email service is touched. They check, role by role:
 
 - who can open whose profile, and who appears in each person's list, including search and filter tricks
 - who can edit, deactivate and reset whom, and that every blocked attempt changes nothing
 - that nobody can create a role at or above their own, or place someone in another company
 - login, the forced password change, and changing a password
 - the whole forgot-password flow: single-use and expiring links, hashed tokens, rate limits, and older sessions ending
+- departments and teams: who may see, create, rename and delete them, and that other departments and companies cannot be touched
+- the Platform Owner: creating a company together with its head (and undoing it when the head cannot be created), deactivating a company,    resetting a Company Head's password, and never reaching any company's data
 
 ```bash
 cd backend
