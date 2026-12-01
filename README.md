@@ -44,6 +44,7 @@ Platform Owner  (belongs to no company)
 - **Multi-company support** with full data isolation, and the ability to deactivate a whole company.
 - **Security basics:** JWT in HTTP-only cookies, bcrypt hashing, rate-limited login and reset routes, helmet headers.
 - **Polish:** responsive layout with a mobile menu, session-expiry handling, a friendly cold-start screen, and a 404 page.
+**Audit log:** the Company Head can see who added, changed, deactivated or reset whom, and when, with search, action and date filters. Entries cannot be edited or deleted, and no password is ever recorded.
 
 ## Screens
 
@@ -56,6 +57,7 @@ Platform Owner  (belongs to no company)
 | Teams: create, rename, delete, see managers | Company Head, Dept Head |
 | Company: organization details and totals | Company Head |
 | Companies: create with a Company Head, edit, activate, deactivate, reset a head's password | Platform Owner |
+| Audit log: filter by action, person and date | Company Head |
 
 ## Tech stack
 
@@ -70,7 +72,7 @@ Platform Owner  (belongs to no company)
 
 ## Testing
 
-The backend has **650 automated tests**. They use Vitest and Supertest against an in-memory MongoDB, so no real database, secret or email service is touched. They check, role by role:
+The backend has **694 automated tests**. They use Vitest and Supertest against an in-memory MongoDB, so no real database, secret or email service is touched. They check, role by role:
 
 - who can open whose profile, and who appears in each person's list, including search and filter tricks
 - who can edit, deactivate and reset whom, and that every blocked attempt changes nothing
@@ -78,7 +80,8 @@ The backend has **650 automated tests**. They use Vitest and Supertest against a
 - login, the forced password change, and changing a password
 - the whole forgot-password flow: single-use and expiring links, hashed tokens, rate limits, and older sessions ending
 - departments and teams: who may see, create, rename and delete them, and that other departments and companies cannot be touched
-- the Platform Owner: creating a company together with its head (and undoing it when the head cannot be created), deactivating a company,    resetting a Company Head's password, and never reaching any company's data
+- the Platform Owner: creating a company together with its head (and undoing it when the head cannot be created), deactivating a company, resetting a Company Head's password, and never reaching any company's data
+- the audit log: every action leaves one correct entry, no secret is stored, blocked attempts leave none, and only a Company Head can read it, only for their own company
 
 ```bash
 cd backend
@@ -218,6 +221,7 @@ All routes start with `/api`. Request and response bodies are JSON.
 | Method | Route | Access | Purpose |
 |---|---|---|---|
 | GET | `/users` | Heads and managers | List, search and filter (`search`, `department`, `team`, `role`, `employmentStatus`, `page`, `limit`) |
+| GET | `/audit` | Company Head | List entries (`search`, `action`, `targetType`, `actor`, `target`, `from`, `to`, `page`, `limit`) |
 | POST | `/users` | Heads and managers | Create a user below your own role |
 | PUT | `/users/me` | Any user | Update your own contact info |
 | GET | `/users/:id` | In scope | View one profile |
@@ -272,16 +276,14 @@ Every push to `main` redeploys the frontend and the backend automatically.
 
 ## Known limitations
 
-- New accounts still get a temporary password that the creator sees once and shares by hand. Email is used only for password reset.
+- New accounts gets a temporary password that the creator sees once and shares by hand. Email is used only for password reset.
 - Reset emails are sent from a free plan and may land in the spam folder.
-- A person's role, department or team cannot be changed after creation.
 - The free hosting plans cause a slow first load after inactivity.
 
 ## Planned
 
 These are ideas that are not built yet.
 
-- An audit log of who created, changed, deactivated or reset whom
 - Promotions and transfers, with history
 - A sandbox company so visitors can try each role
 - An "Ask WorkNest" assistant that answers only from data the signed-in person may see
