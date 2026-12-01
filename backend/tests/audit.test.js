@@ -2,6 +2,7 @@ import request from 'supertest';
 import { afterAll, beforeAll, beforeEach, describe, expect, test, vi } from 'vitest';
 import app from '../app.js';
 import AuditLog from '../models/AuditLog.js';
+import User from '../models/User.js';
 import { startDb, stopDb } from './helpers/db.js';
 import { buildWorld, loginAll } from './helpers/fixtures.js';
 import { loginWith } from './helpers/auth.js';
@@ -440,5 +441,110 @@ describe('a Company Head sees what the Platform Owner did to their company', () 
     expect(after.body.logs.every((l) => l.actorRole === 'PLATFORM_OWNER')).toBe(true);
 
     expect((await agents.owner.get('/api/audit')).status).toBe(403);
+  });
+});
+
+// ----------------------------------------------------------------------------------
+describe('edits made through the forms report only what really changed', () => {
+  // The edit form always sends every field, even the empty ones
+  const personForm = (person, designation, contact = {}) => ({
+    name: person.name,
+    email: person.email,
+    employeeId: person.employeeId,
+    designation,
+    contact: { phone: '', address: '', emergencyContact: '', ...contact },
+  });
+
+  const newEmployee = async () => {
+    const res = await agents.ceoA.post('/api/users').send(newPerson({ team: id(w.frontend) }));
+    expect(res.status).toBe(201);
+    await AuditLog.deleteMany({});
+    return res.body.user;
+  };
+
+  test('a person: only the designation changed, so only the designation is reported', async () => {
+    const person = await newEmployee();
+    const res = await agents.ceoA.put(`/api/users/${person._id}`).send(personForm(person, 'Support Engineer'));
+    expect(res.status).toBe(200);
+
+    const log = await onlyLog('USER_UPDATED');
+    expect(log.details.changed).toEqual(['designation']);
+  });
+
+  test('saving the same form again records nothing', async () => {
+    const person = await newEmployee();
+    await agents.ceoA.put(`/api/users/${person._id}`).send(personForm(person, 'Support Engineer'));
+    await AuditLog.deleteMany({});
+
+    const again = await agents.ceoA.put(`/api/users/${person._id}`).send(personForm(person, 'Support Engineer'));
+    expect(again.status).toBe(200);
+    expect(await AuditLog.countDocuments()).toBe(0);
+  });
+
+  test('a form with nothing filled in, saved for a person who has nothing, records nothing', async () => {
+    const person = await newEmployee();
+    const res = await agents.ceoA.put(`/api/users/${person._id}`).send(personForm(person, ''));
+    expect(res.status).toBe(200);
+    expect(await AuditLog.countDocuments()).toBe(0);
+  });
+
+  test('empty boxes are not stored as empty text', async () => {
+    const person = await newEmployee();
+    await agents.ceoA.put(`/api/users/${person._id}`).send(personForm(person, 'Support Engineer'));
+
+    const stored = await User.findById(person._id).lean();
+    expect(stored.contact?.phone).toBeUndefined();
+    expect(stored.contact?.address).toBeUndefined();
+    expect(stored.contact?.emergencyContact).toBeUndefined();
+  });
+
+  test('filling in a phone number, and later clearing it, are each reported as that one field', async () => {
+    const person = await newEmployee();
+
+    await agents.ceoA.put(`/api/users/${person._id}`).send(personForm(person, '', { phone: '5551234' }));
+    expect((await onlyLog('USER_UPDATED')).details.changed).toEqual(['contact.phone']);
+    await AuditLog.deleteMany({});
+
+    await agents.ceoA.put(`/api/users/${person._id}`).send(personForm(person, '', { phone: '' }));
+    expect((await onlyLog('USER_UPDATED')).details.changed).toEqual(['contact.phone']);
+    expect(JSON.stringify(await allLogs())).not.toContain('5551234'); // the number itself is never logged
+  });
+
+  test('a department: renaming with an empty description reports only the name', async () => {
+    const created = await agents.ceoA.post('/api/departments').send({ name: uniqueName('Ops') });
+    const department = created.body.department;
+    await AuditLog.deleteMany({});
+
+    const res = await agents.ceoA
+      .put(`/api/departments/${department._id}`)
+      .send({ name: `${department.name} Renamed`, description: '' });
+    expect(res.status).toBe(200);
+    expect((await onlyLog('DEPARTMENT_UPDATED')).details.changed).toEqual(['name']);
+  });
+
+  test('a team: renaming with an empty description reports only the name', async () => {
+    const created = await agents.techHead.post('/api/teams').send({ name: uniqueName('Crew') });
+    const team = created.body.team;
+    await AuditLog.deleteMany({});
+
+    const res = await agents.techHead.put(`/api/teams/${team._id}`).send({ name: `${team.name} Renamed`, description: '' });
+    expect(res.status).toBe(200);
+    expect((await onlyLog('TEAM_UPDATED')).details.changed).toEqual(['name']);
+  });
+
+  test('a company: renaming with an empty domain reports only the name', async () => {
+    const n = (nameCounter += 1);
+    const created = await agents.owner.post('/api/platform/companies').send({
+      company: { name: `Formed Co ${n}` },
+      head: { name: `Former${n}`, email: `former${n}@formed.test`, employeeId: '1', password: TEMP },
+    });
+    const { company } = created.body;
+    await AuditLog.deleteMany({});
+
+    const res = await agents.owner
+      .put(`/api/platform/companies/${company._id}`)
+      .send({ name: `${company.name} Renamed`, domain: '' });
+    expect(res.status).toBe(200);
+    expect((await onlyLog('COMPANY_UPDATED')).details.changed).toEqual(['name']);
   });
 });

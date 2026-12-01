@@ -2,7 +2,7 @@ import Department from '../models/Department.js';
 import Team from '../models/Team.js';
 import User from '../models/User.js';
 import { EMPLOYMENT_STATUS, AUDIT_ACTIONS, AUDIT_TARGET_TYPES } from '../utils/constants.js';
-import { logAudit, changedFields } from '../utils/audit.js';
+import { logAudit, changedFields, setIfChanged} from '../utils/audit.js';
 import { isText, isId } from '../utils/validators.js';
 import {
   getAccessibleDepartmentsFilter,
@@ -91,7 +91,7 @@ export const updateDepartment = async (req, res) => {
     if (typeof description !== 'string') {
       return res.status(400).json({ message: 'Invalid description' });
     }
-    department.description = description.trim();
+    setIfChanged(department, 'description', description.trim());
   }
 
   const changed = changedFields(department);
@@ -145,6 +145,6 @@ export const deleteDepartment = async (req, res) => {
     target: department._id,
     targetName: department.name,
   });
-  
+
   res.json({ message: 'Department deleted' });
 };

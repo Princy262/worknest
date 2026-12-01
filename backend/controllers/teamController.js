@@ -2,7 +2,7 @@ import Department from '../models/Department.js';
 import Team from '../models/Team.js';
 import User from '../models/User.js';
 import { ROLES, EMPLOYMENT_STATUS, AUDIT_ACTIONS, AUDIT_TARGET_TYPES } from '../utils/constants.js';
-import { logAudit, changedFields } from '../utils/audit.js';
+import { logAudit, changedFields, setIfChanged } from '../utils/audit.js';
 import { isText, isId } from '../utils/validators.js';
 import { getAccessibleTeamsFilter, canAccessTeam } from '../utils/accessScope.js';
 
@@ -117,7 +117,7 @@ export const updateTeam = async (req, res) => {
     if (typeof description !== 'string') {
       return res.status(400).json({ message: 'Invalid description' });
     }
-    team.description = description.trim();
+    setIfChanged(team, 'description', description.trim());
   }
 
   const changed = changedFields(team);
@@ -168,6 +168,6 @@ export const deleteTeam = async (req, res) => {
     target: team._id,
     targetName: team.name,
   });
-  
+
   res.json({ message: 'Team deleted' });
 };

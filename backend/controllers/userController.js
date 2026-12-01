@@ -10,7 +10,7 @@ import {
   AUDIT_ACTIONS,
   AUDIT_TARGET_TYPES,
 } from '../utils/constants.js';
-import { logAudit, changedFields } from '../utils/audit.js';
+import { logAudit, changedFields, setIfChanged} from '../utils/audit.js';
 import {
   getAccessibleUsersFilter,
   canAccessUser,
@@ -258,7 +258,7 @@ export const updateUser = async (req, res) => {
   }
   if (designation !== undefined) {
     if (typeof designation !== 'string') return res.status(400).json({ message: 'Invalid designation' });
-    target.designation = designation.trim();
+    setIfChanged(target, 'designation', designation.trim());
   }
   if (employmentStatus !== undefined) {
     if (employmentStatus === EMPLOYMENT_STATUS.INACTIVE) {
@@ -271,7 +271,7 @@ export const updateUser = async (req, res) => {
   }
   if (contact !== undefined) {
     for (const [field, value] of Object.entries(pickContact(contact))) {
-      target.set(`contact.${field}`, value);
+      setIfChanged(target, `contact.${field}`, value);
     }
   }
 

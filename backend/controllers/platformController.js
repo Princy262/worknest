@@ -4,7 +4,7 @@ import makeUsername from '../utils/makeUsername.js';
 import generateTemporaryPassword from '../utils/generateTemporaryPassword.js';
 import { isText, isId } from '../utils/validators.js';
 import { ROLES, COMPANY_STATUS, CONTACT_FIELDS, AUDIT_ACTIONS, AUDIT_TARGET_TYPES} from '../utils/constants.js';
-import { logAudit, changedFields } from '../utils/audit.js';
+import { logAudit, changedFields, setIfChanged } from '../utils/audit.js';
 
 // ------------------------------------------------------------------
 // Small helpers
@@ -127,7 +127,7 @@ export const updateCompany = async (req, res) => {
   }
   if (domain !== undefined) {
     if (typeof domain !== 'string') return res.status(400).json({ message: 'Invalid domain' });
-    company.domain = domain.trim();
+    setIfChanged(company, 'domain', domain.trim());
   }
   if (status !== undefined) {
     if (!Object.values(COMPANY_STATUS).includes(status)) {

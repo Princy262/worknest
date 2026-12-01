@@ -26,3 +26,10 @@ export const changedFields = (doc) => {
   const paths = doc.modifiedPaths();
   return paths.filter((path) => !paths.some((other) => other !== path && other.startsWith(`${path}.`)));
 };
+
+// Sets a text field only when its value really changes. Missing, unset and empty all count as
+// "empty", so saving an untouched empty box doesn't look like a change (or store empty text).
+export const setIfChanged = (doc, path, value) => {
+  if ((doc.get(path) ?? '') === value) return;
+  doc.set(path, value);
+};
