@@ -1,4 +1,4 @@
-import { LayoutDashboard, Users, Network, Building2, Landmark, User } from 'lucide-react';
+import { LayoutDashboard, Users, Network, Building2, Landmark, User, ScrollText } from 'lucide-react';
 import { ROLES } from './constants';
 
 const profile = { label: 'My Profile', to: '/profile', icon: User };
@@ -16,6 +16,7 @@ export const NAV_ITEMS = {
     { label: 'Departments', to: '/departments', icon: Building2 },
     { label: 'Teams', to: '/teams', icon: Network },
     { label: 'Company', to: '/company', icon: Landmark },
+    { label: 'Audit log', to: '/audit', icon: ScrollText },
     profile,
   ],
   [ROLES.DEPT_HEAD]: [

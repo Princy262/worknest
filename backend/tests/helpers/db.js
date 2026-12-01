@@ -4,6 +4,7 @@ import '../../models/Company.js';
 import '../../models/Department.js';
 import '../../models/Team.js';
 import '../../models/User.js';
+import '../../models/AuditLog.js';
 
 let server;
 

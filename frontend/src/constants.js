@@ -43,6 +43,33 @@ export const ROLE_LEVELS = {
   EMPLOYEE: 1,
 };
 
+// Must match the action names in backend/utils/constants.js. Friendly text for the audit log screen.
+export const AUDIT_ACTION_LABELS = {
+  USER_CREATED: 'Added a person',
+  USER_UPDATED: 'Updated a person',
+  USER_DEACTIVATED: 'Deactivated a person',
+  USER_PASSWORD_RESET: 'Reset a password',
+  DEPARTMENT_CREATED: 'Created a department',
+  DEPARTMENT_UPDATED: 'Updated a department',
+  DEPARTMENT_DELETED: 'Deleted a department',
+  TEAM_CREATED: 'Created a team',
+  TEAM_UPDATED: 'Updated a team',
+  TEAM_DELETED: 'Deleted a team',
+  COMPANY_CREATED: 'Company created',
+  COMPANY_UPDATED: 'Company details changed',
+  COMPANY_STATUS_CHANGED: 'Company status changed',
+  COMPANY_HEAD_PASSWORD_RESET: 'Company Head password reset',
+};
+
+export const AUDIT_ACTIONS = Object.keys(AUDIT_ACTION_LABELS);
+
+export const AUDIT_TARGET_LABELS = {
+  USER: 'Person',
+  DEPARTMENT: 'Department',
+  TEAM: 'Team',
+  COMPANY: 'Company',
+};
+
 // The roles a person may create: only roles ranked below their own.
 export const getCreatableRoles = (role) =>
   Object.keys(ROLE_LEVELS).filter((r) => ROLE_LEVELS[r] < ROLE_LEVELS[role]);

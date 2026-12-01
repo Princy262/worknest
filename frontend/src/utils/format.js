@@ -16,3 +16,15 @@ export const formatDate = (value) =>
         year: 'numeric',
       })
     : '-';
+
+// "2026-11-02T15:18:20.310Z" -> "2 Nov 2026, 8:48 pm" (in the viewer's own time)
+export const formatDateTime = (value) =>
+  value
+    ? new Date(value).toLocaleString('en-IN', {
+        day: 'numeric',
+        month: 'short',
+        year: 'numeric',
+        hour: 'numeric',
+        minute: '2-digit',
+      })
+    : '-';

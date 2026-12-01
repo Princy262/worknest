@@ -3,7 +3,8 @@ import User from '../models/User.js';
 import makeUsername from '../utils/makeUsername.js';
 import generateTemporaryPassword from '../utils/generateTemporaryPassword.js';
 import { isText, isId } from '../utils/validators.js';
-import { ROLES, COMPANY_STATUS, CONTACT_FIELDS } from '../utils/constants.js';
+import { ROLES, COMPANY_STATUS, CONTACT_FIELDS, AUDIT_ACTIONS, AUDIT_TARGET_TYPES} from '../utils/constants.js';
+import { logAudit, changedFields } from '../utils/audit.js';
 
 // ------------------------------------------------------------------
 // Small helpers
@@ -70,6 +71,16 @@ export const createCompany = async (req, res) => {
     throw error; // the error handler turns this into a clear message
   }
 
+    await logAudit({
+    actor: req.user,
+    company: newCompany._id,
+    action: AUDIT_ACTIONS.COMPANY_CREATED,
+    targetType: AUDIT_TARGET_TYPES.COMPANY,
+    target: newCompany._id,
+    targetName: newCompany.name,
+    details: { head: newHead.name },
+  });
+
   res.status(201).json({ company: newCompany, head: newHead });
 };
 
@@ -125,7 +136,33 @@ export const updateCompany = async (req, res) => {
     company.status = status;
   }
 
+  const statusChanged = company.isModified('status');
+  const changed = changedFields(company).filter((field) => field !== 'status');
   await company.save();
+
+  if (statusChanged) {
+    await logAudit({
+      actor: req.user,
+      company: company._id,
+      action: AUDIT_ACTIONS.COMPANY_STATUS_CHANGED,
+      targetType: AUDIT_TARGET_TYPES.COMPANY,
+      target: company._id,
+      targetName: company.name,
+      details: { status: company.status },
+    });
+  }
+  if (changed.length > 0) {
+    await logAudit({
+      actor: req.user,
+      company: company._id,
+      action: AUDIT_ACTIONS.COMPANY_UPDATED,
+      targetType: AUDIT_TARGET_TYPES.COMPANY,
+      target: company._id,
+      targetName: company.name,
+      details: { changed },
+    });
+  }
+
   res.json({ company });
 };
 
@@ -143,6 +180,15 @@ export const resetHeadPassword = async (req, res) => {
   head.password = temporaryPassword; // hashed by the pre-save hook
   head.mustChangePassword = true;
   await head.save();
+
+  await logAudit({
+    actor: req.user,
+    company: head.company,
+    action: AUDIT_ACTIONS.COMPANY_HEAD_PASSWORD_RESET,
+    targetType: AUDIT_TARGET_TYPES.USER,
+    target: head._id,
+    targetName: head.name,
+  });
 
   res.json({ user: head, temporaryPassword });
 };

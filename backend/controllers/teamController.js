@@ -1,7 +1,8 @@
 import Department from '../models/Department.js';
 import Team from '../models/Team.js';
 import User from '../models/User.js';
-import { ROLES, EMPLOYMENT_STATUS } from '../utils/constants.js';
+import { ROLES, EMPLOYMENT_STATUS, AUDIT_ACTIONS, AUDIT_TARGET_TYPES } from '../utils/constants.js';
+import { logAudit, changedFields } from '../utils/audit.js';
 import { isText, isId } from '../utils/validators.js';
 import { getAccessibleTeamsFilter, canAccessTeam } from '../utils/accessScope.js';
 
@@ -34,6 +35,15 @@ export const createTeam = async (req, res) => {
     description: isText(description) ? description.trim() : undefined,
     company: actor.company,
     department: departmentDoc._id,
+  });
+
+    await logAudit({
+    actor,
+    action: AUDIT_ACTIONS.TEAM_CREATED,
+    targetType: AUDIT_TARGET_TYPES.TEAM,
+    target: team._id,
+    targetName: team.name,
+    details: { department: departmentDoc.name },
   });
 
   res.status(201).json({ team });
@@ -110,7 +120,20 @@ export const updateTeam = async (req, res) => {
     team.description = description.trim();
   }
 
+  const changed = changedFields(team);
   await team.save();
+
+  if (changed.length > 0) {
+    await logAudit({
+      actor: req.user,
+      action: AUDIT_ACTIONS.TEAM_UPDATED,
+      targetType: AUDIT_TARGET_TYPES.TEAM,
+      target: team._id,
+      targetName: team.name,
+      details: { changed },
+    });
+  }
+
   res.json({ team });
 };
 
@@ -137,5 +160,14 @@ export const deleteTeam = async (req, res) => {
   }
 
   await team.deleteOne();
+
+  await logAudit({
+    actor: req.user,
+    action: AUDIT_ACTIONS.TEAM_DELETED,
+    targetType: AUDIT_TARGET_TYPES.TEAM,
+    target: team._id,
+    targetName: team.name,
+  });
+  
   res.json({ message: 'Team deleted' });
 };

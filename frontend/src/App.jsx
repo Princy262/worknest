@@ -17,6 +17,7 @@ import CompaniesPage from './pages/CompaniesPage';
 import NotFoundPage from './pages/NotFoundPage';
 import ForgotPasswordPage from './pages/ForgotPasswordPage';
 import ResetPasswordPage from './pages/ResetPasswordPage';
+import AuditLogPage from './pages/AuditLogPage';
 
 const { PLATFORM_OWNER, COMPANY_HEAD, DEPT_HEAD, TEAM_MANAGER } = ROLES;
 
@@ -50,6 +51,7 @@ function App() {
           <Route element={<ProtectedRoute allowedRoles={[COMPANY_HEAD]} />}>
             <Route path="/departments" element={<DepartmentsPage />} />
             <Route path="/company" element={<CompanyPage />} />
+            <Route path="/audit" element={<AuditLogPage />} />
           </Route>
 
           <Route element={<ProtectedRoute allowedRoles={[COMPANY_HEAD, DEPT_HEAD]} />}>

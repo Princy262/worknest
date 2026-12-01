@@ -7,7 +7,10 @@ import {
   ROLES,
   EMPLOYMENT_STATUS,
   CONTACT_FIELDS,
+  AUDIT_ACTIONS,
+  AUDIT_TARGET_TYPES,
 } from '../utils/constants.js';
+import { logAudit, changedFields } from '../utils/audit.js';
 import {
   getAccessibleUsersFilter,
   canAccessUser,
@@ -138,6 +141,16 @@ export const createUser = async (req, res) => {
     await teamDoc.save();
   }
 
+  // 7. Audit log
+    await logAudit({
+    actor,
+    action: AUDIT_ACTIONS.USER_CREATED,
+    targetType: AUDIT_TARGET_TYPES.USER,
+    target: user._id,
+    targetName: user.name,
+    details: { role: user.role, department: departmentDoc.name, team: teamDoc ? teamDoc.name : undefined },
+  });
+
   res.status(201).json({ user });
 };
 
@@ -267,7 +280,20 @@ export const updateUser = async (req, res) => {
     target.username = makeUsername(target.name, target.employeeId);
   }
 
+    const changed = changedFields(target);
   await target.save();
+
+  if (changed.length > 0) {
+    await logAudit({
+      actor: req.user,
+      action: AUDIT_ACTIONS.USER_UPDATED,
+      targetType: AUDIT_TARGET_TYPES.USER,
+      target: target._id,
+      targetName: target.name,
+      details: { changed },
+    });
+  }
+
   res.json({ user: target });
 };
 
@@ -314,6 +340,15 @@ export const deactivateUser = async (req, res) => {
   await Department.updateMany({ head: target._id }, { $unset: { head: 1 } });
   await Team.updateMany({ manager: target._id }, { $unset: { manager: 1 } });
 
+  await logAudit({
+    actor: req.user,
+    action: AUDIT_ACTIONS.USER_DEACTIVATED,
+    targetType: AUDIT_TARGET_TYPES.USER,
+    target: target._id,
+    targetName: target.name,
+    details: { role: target.role },
+  });
+
   res.json({ message: 'User deactivated' });
 };
 
@@ -342,6 +377,14 @@ export const resetUserPassword = async (req, res) => {
   target.password = temporaryPassword; // the pre-save hook hashes it
   target.mustChangePassword = true; // they must choose their own at the next login
   await target.save();
+
+    await logAudit({
+    actor: req.user,
+    action: AUDIT_ACTIONS.USER_PASSWORD_RESET,
+    targetType: AUDIT_TARGET_TYPES.USER,
+    target: target._id,
+    targetName: target.name,
+  });
 
   // The password hash is stripped from "user" automatically. The plain temporary
   // password is returned only here, once, and is never stored.
