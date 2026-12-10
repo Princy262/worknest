@@ -73,7 +73,7 @@ Platform Owner  (belongs to no company)
 
 ## Testing
 
-The backend has **694 automated tests**. They use Vitest and Supertest against an in-memory MongoDB, so no real database, secret or email service is touched. They check, role by role:
+The backend has **760 automated tests**. They use Vitest and Supertest against an in-memory MongoDB, so no real database, secret or email service is touched. They check, role by role:
 
 - who can open whose profile, and who appears in each person's list, including search and filter tricks
 - who can edit, deactivate and reset whom, and that every blocked attempt changes nothing
