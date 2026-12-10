@@ -49,6 +49,7 @@ export const AUDIT_ACTION_LABELS = {
   USER_UPDATED: 'Updated a person',
   USER_DEACTIVATED: 'Deactivated a person',
   USER_PASSWORD_RESET: 'Reset a password',
+  USER_POSITION_CHANGED: 'Changed a position',
   DEPARTMENT_CREATED: 'Created a department',
   DEPARTMENT_UPDATED: 'Updated a department',
   DEPARTMENT_DELETED: 'Deleted a department',
@@ -73,3 +74,11 @@ export const AUDIT_TARGET_LABELS = {
 // The roles a person may create: only roles ranked below their own.
 export const getCreatableRoles = (role) =>
   Object.keys(ROLE_LEVELS).filter((r) => ROLE_LEVELS[r] < ROLE_LEVELS[role]);
+
+// How a position change is described in the history.
+export const POSITION_KIND_LABELS = {
+  JOINED: 'Joined',
+  PROMOTION: 'Promoted',
+  DEMOTION: 'Moved to a lower role',
+  TRANSFER: 'Transferred',
+};

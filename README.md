@@ -44,7 +44,8 @@ Platform Owner  (belongs to no company)
 - **Multi-company support** with full data isolation, and the ability to deactivate a whole company.
 - **Security basics:** JWT in HTTP-only cookies, bcrypt hashing, rate-limited login and reset routes, helmet headers.
 - **Polish:** responsive layout with a mobile menu, session-expiry handling, a friendly cold-start screen, and a 404 page.
-**Audit log:** the Company Head can see who added, changed, deactivated or reset whom, and when, with search, action and date filters. Entries cannot be edited or deleted, and no password is ever recorded.
+- **Audit log:** the Company Head can see who added, changed, deactivated or reset whom, and when, with search, action and date filters. Entries cannot be edited or deleted, and no password is ever recorded.
+- **Promotions, demotions and transfers:** Company Heads and Department Heads can change someone's role, department or team within strict rules. Empty positions are freed, reporting lines are recalculated, every change is recorded in the audit log, and each person has a position history.
 
 ## Screens
 
@@ -52,7 +53,7 @@ Platform Owner  (belongs to no company)
 |---|---|
 | Login, Forgot password, Reset password, Change password | Everyone |
 | Dashboard, My Profile | Everyone (Employees go straight to My Profile) |
-| Employees: search, filter, add, edit, deactivate, reset password | Company Head, Dept Head, Team Manager |
+| Employees: search, filter, add, edit, change position, deactivate, reset password | Company Head, Dept Head, Team Manager |
 | Departments: create, rename, delete, see heads and teams | Company Head |
 | Teams: create, rename, delete, see managers | Company Head, Dept Head |
 | Company: organization details and totals | Company Head |
@@ -82,6 +83,7 @@ The backend has **694 automated tests**. They use Vitest and Supertest against a
 - departments and teams: who may see, create, rename and delete them, and that other departments and companies cannot be touched
 - the Platform Owner: creating a company together with its head (and undoing it when the head cannot be created), deactivating a company, resetting a Company Head's password, and never reaching any company's data
 - the audit log: every action leaves one correct entry, no secret is stored, blocked attempts leave none, and only a Company Head can read it, only for their own company
+- promotions, demotions and transfers: who may change whom, vacant-position rules, reporting lines, immediate effect on the person's login, and the history.
 
 ```bash
 cd backend
@@ -228,6 +230,8 @@ All routes start with `/api`. Request and response bodies are JSON.
 | PUT | `/users/:id` | Heads and managers | Update a user below you |
 | DELETE | `/users/:id` | Heads and managers | Deactivate a user below you |
 | POST | `/users/:id/reset-password` | Heads and managers | New temporary password for a user below you |
+| PUT | /users/:id/position | Company Head, Dept Head | Promote, demote or transfer a person below you |
+| GET | /users/:id/history | Anyone who may see that person | Joined, promoted, demoted and transferred entries |
 
 ### Departments
 
@@ -284,7 +288,6 @@ Every push to `main` redeploys the frontend and the backend automatically.
 
 These are ideas that are not built yet.
 
-- Promotions and transfers, with history
 - A sandbox company so visitors can try each role
 - An "Ask WorkNest" assistant that answers only from data the signed-in person may see
 - Emailed invitations for new accounts

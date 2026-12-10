@@ -1,11 +1,12 @@
 import { useEffect, useMemo, useState } from 'react';
 import { useSelector } from 'react-redux';
-import { Search, UserPlus, Eye, Pencil, UserX, KeyRound } from 'lucide-react';
+import { Search, UserPlus, Eye, Pencil, UserX, KeyRound, ArrowRightLeft } from 'lucide-react';
 import api from '../api/axios';
 import useDebounce from '../utils/useDebounce';
 import useLookups from '../features/employees/useLookups';
 import EmployeeFormModal from '../features/employees/EmployeeFormModal';
 import EmployeeDetailsModal from '../features/employees/EmployeeDetailsModal';
+import ChangePositionModal from '../features/employees/ChangePositionModal';
 import StatusBadge from '../components/StatusBadge';
 import Pagination from '../components/Pagination';
 import ConfirmDialog from '../components/ConfirmDialog';
@@ -48,6 +49,7 @@ const EmployeesPage = () => {
   const [details, setDetails] = useState(null);
   const [toDeactivate, setToDeactivate] = useState(null);
   const [toReset, setToReset] = useState(null);
+  const [toMove, setToMove] = useState(null);
   const [busy, setBusy] = useState(false);
 
   const debouncedSearch = useDebounce(filters.search);
@@ -121,6 +123,12 @@ const EmployeesPage = () => {
   // ----- Rules for what the screen offers (the backend enforces them for real) -----
   const canManage = (target) =>
     target._id !== user._id && ROLE_LEVELS[target.role] < ROLE_LEVELS[user.role];
+
+  // Only Company Heads and Department Heads move people, and never someone who is deactivated
+  const canMove = (target) =>
+    canManage(target) &&
+    target.employmentStatus !== EMPLOYMENT_STATUS.INACTIVE &&
+    (isCompanyHead || isDeptHead);
 
   const roleFilterOptions = Object.keys(ROLE_LEVELS).filter(
     (r) => ROLE_LEVELS[r] <= ROLE_LEVELS[user.role]
@@ -347,6 +355,16 @@ const EmployeesPage = () => {
                             <Pencil size={17} />
                           </button>
                         )}
+                        {canMove(u) && (
+                          <button
+                            onClick={() => setToMove(u)}
+                            className={`${iconButton} hover:text-primary`}
+                            title="Change position"
+                            aria-label={`Change position of ${u.name}`}
+                          >
+                            <ArrowRightLeft size={17} />
+                          </button>
+                        )}
                         {canManage(u) && u.employmentStatus !== EMPLOYMENT_STATUS.INACTIVE && (
                           <button
                             onClick={() => setToReset(u)}
@@ -401,9 +419,14 @@ const EmployeesPage = () => {
         <EmployeeDetailsModal
           employee={details}
           canManage={canManage(details)}
+          canMove={canMove(details)}
           onClose={() => setDetails(null)}
           onEdit={() => {
             setFormModal({ mode: 'edit', employee: details });
+            setDetails(null);
+          }}
+          onMove={() => {
+            setToMove(details);
             setDetails(null);
           }}
           onDeactivate={() => setToDeactivate(details)}
@@ -426,6 +449,19 @@ const EmployeesPage = () => {
           name={toReset.name}
           url={`/users/${toReset._id}/reset-password`}
           onClose={() => setToReset(null)}
+        />
+      )}
+
+      {toMove && (
+        <ChangePositionModal
+          employee={toMove}
+          departments={departments}
+          teams={teams}
+          onClose={() => setToMove(null)}
+          onSaved={(message) => {
+            setToMove(null);
+            afterSave(message);
+          }}
         />
       )}
     </div>

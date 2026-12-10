@@ -7,10 +7,12 @@ import {
   AUDIT_ACTIONS,
   AUDIT_ACTION_LABELS,
   AUDIT_TARGET_LABELS,
+  POSITION_KIND_LABELS,
   ROLE_LABELS,
   STATUS_LABELS,
 } from '../constants';
 import { formatDateTime } from '../utils/format';
+import { describePosition } from '../utils/position';
 
 const PAGE_SIZE = 25;
 const EMPTY_FILTERS = { search: '', action: '', from: '', to: '' };
@@ -20,6 +22,10 @@ const control =
 
 // Turns the few safe facts stored with an entry into one readable line.
 const describeDetails = (details = {}) => {
+  if (details.from && details.to) {
+    return `${POSITION_KIND_LABELS[details.kind] || 'Changed'}: ${describePosition(details.from)} → ${describePosition(details.to)}`;
+  }
+
   const parts = [];
   if (details.role) parts.push(`Role: ${ROLE_LABELS[details.role] || details.role}`);
   if (details.department) parts.push(`Department: ${details.department}`);
