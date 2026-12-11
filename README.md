@@ -5,6 +5,7 @@
 A **hierarchical employee management system** with role-based and hierarchy-based access control, built with the MERN stack. Every person sees and manages only what their position in the company allows, and each company's data is fully isolated from every other company.
 
 **Live demo:** https://worknest-sooty.vercel.app
+Click "Try as Company Head" on the login page to explore without an account.
 
 > The backend runs on a free plan and goes to sleep when idle, so the first load after a quiet period can take up to a minute. The app shows a "waking the server up" message while it starts, and is fast again afterwards. Accounts are created by an administrator, so there is no public sign-up. To explore every role, run the project locally with the sample data (see below).
 
@@ -46,6 +47,7 @@ Platform Owner  (belongs to no company)
 - **Polish:** responsive layout with a mobile menu, session-expiry handling, a friendly cold-start screen, and a 404 page.
 - **Audit log:** the Company Head can see who added, changed, deactivated or reset whom, and when, with search, action and date filters. Entries cannot be edited or deleted, and no password is ever recorded.
 - **Promotions, demotions and transfers:** Company Heads and Department Heads can change someone's role, department or team within strict rules. Empty positions are freed, reporting lines are recalculated, every change is recorded in the audit log, and each person has a position history.
+- **Try it without an account:** demo buttons on the login page open a sandbox company with made-up people (Company Head, Department Head, Team Manager or Employee). It is isolated from real companies, has no passwords or email, caps its size, protects the four demo accounts, and rebuilds itself daily.
 
 ## Screens
 
@@ -288,7 +290,6 @@ Every push to `main` redeploys the frontend and the backend automatically.
 
 These are ideas that are not built yet.
 
-- A sandbox company so visitors can try each role
 - An "Ask WorkNest" assistant that answers only from data the signed-in person may see
 - Emailed invitations for new accounts
 
