@@ -35,10 +35,11 @@ export const protect = async (req, res, next) => {
 
   // Users of an inactive company are locked out (the Platform Owner has no company)
   if (user.company) {
-    const company = await Company.findById(user.company).select('status');
+    const company = await Company.findById(user.company).select('status isDemo');
     if (!company || company.status !== COMPANY_STATUS.ACTIVE) {
       return res.status(403).json({ message: 'This company is inactive' });
     }
+    req.company = company; // lets later steps know if this is the demo company
   }
 
   // Forced password change

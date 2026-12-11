@@ -12,6 +12,7 @@ import teamRoutes from './routes/teamRoutes.js';
 import { apiLimiter } from './middleware/rateLimiter.js';
 import { notFound, errorHandler } from './middleware/errorMiddleware.js';
 import auditRoutes from './routes/auditRoutes.js';
+import demoRoutes from './routes/demoRoutes.js';
 
 const app = express();
 
@@ -39,7 +40,7 @@ app.use('/api/users', userRoutes);
 app.use('/api/departments', departmentRoutes);
 app.use('/api/teams', teamRoutes);
 app.use('/api/audit', auditRoutes);
-
+app.use('/api/demo', demoRoutes);
 // These two must stay at the very end
 app.use(notFound);
 app.use(errorHandler);

@@ -9,6 +9,9 @@ import {
 import { protect } from '../middleware/authMiddleware.js';
 import { authorizeRoles } from '../middleware/roleMiddleware.js';
 import { ROLES } from '../utils/constants.js';
+import { demoCap } from '../middleware/demoMiddleware.js';
+import { DEMO_LIMITS } from '../utils/demoService.js';
+import Department from '../models/Department.js';
 
 const router = express.Router();
 
@@ -20,8 +23,8 @@ router.use(protect, authorizeRoles(COMPANY_HEAD, DEPT_HEAD));
 router
   .route('/')
   .get(getDepartments)
-  .post(authorizeRoles(COMPANY_HEAD), createDepartment);
-
+  .post(authorizeRoles(COMPANY_HEAD), demoCap(Department, DEMO_LIMITS.departments, 'departments'), createDepartment);
+  
 router
   .route('/:id')
   .get(getDepartmentById)

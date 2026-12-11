@@ -91,6 +91,11 @@ const userSchema = new mongoose.Schema(
       type: mongoose.Schema.Types.ObjectId,
       ref: 'User',
     },
+    // Set only on the four accounts that the demo buttons open (see utils/demoService.js)
+    demoAnchor: {
+      type: String,
+      enum: Object.values(ROLES).filter((role) => role !== ROLES.PLATFORM_OWNER),
+    },
   },
   { timestamps: true }
 );

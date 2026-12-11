@@ -44,3 +44,13 @@ export const apiLimiter = rateLimit({
   legacyHeaders: false,
   message: { message: 'Too many requests. Please slow down and try again later.' },
 });
+
+// The demo buttons: 30 per hour per visitor address.
+export const demoLoginLimiter = rateLimit({
+  windowMs: 60 * 60 * 1000,
+  limit: 30,
+  skip,
+  standardHeaders: 'draft-7',
+  legacyHeaders: false,
+  message: { message: 'Too many demo logins from this address. Please try again later.' },
+});

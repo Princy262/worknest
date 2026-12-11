@@ -48,6 +48,25 @@ export const loginUser = createAsyncThunk(
   }
 );
 
+// Opens one of the demo accounts. No password is involved.
+export const demoLogin = createAsyncThunk(
+  'auth/demoLogin',
+  async (role, { rejectWithValue }) => {
+    const awake = await wakeServer();
+    if (!awake) {
+      return rejectWithValue('The server is still starting. Please try again in a minute.');
+    }
+
+    try {
+      await api.post('/demo/login', { role });
+      const { data } = await api.get('/auth/me');
+      return data.user;
+    } catch (error) {
+      return rejectWithValue(getMessage(error, 'Could not open the demo. Please try again.'));
+    }
+  }
+);
+
 // Change password, then reload the user so mustChangePassword becomes false.
 export const changePassword = createAsyncThunk(
   'auth/changePassword',
@@ -98,7 +117,7 @@ const authSlice = createSlice({
     });
 
     // Login and change-password behave the same way, so they share one set of rules.
-    for (const thunk of [loginUser, changePassword]) {
+    for (const thunk of [loginUser, demoLogin, changePassword]) {
       builder.addCase(thunk.pending, (state) => {
         state.loading = true;
         state.error = null;

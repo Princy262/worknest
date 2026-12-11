@@ -31,12 +31,16 @@ export const login = async (req, res) => {
   }
 
   if (user.company) {
-    const company = await Company.findById(user.company).select('status');
+    const company = await Company.findById(user.company).select('status isDemo');
     if (!company || company.status !== COMPANY_STATUS.ACTIVE) {
       return res.status(403).json({ message: 'This company is inactive' });
     }
+    if (company.isDemo) {
+      return res
+        .status(403)
+        .json({ message: 'Demo accounts are opened with the demo buttons on the login page.' });
+    }
   }
-
   generateToken(res, user._id);
 
   // toJSON in User.js removes the password from this response
@@ -52,7 +56,7 @@ export const logout = async (req, res) => {
 // ---------- GET ME ----------
 export const getMe = async (req, res) => {
   const user = await User.findById(req.user._id)
-    .populate('company', 'name status domain createdAt')
+    .populate('company', 'name status domain createdAt isDemo')
     .populate('department', 'name')
     .populate('team', 'name');
 
@@ -112,8 +116,8 @@ export const forgotPassword = async (req, res) => {
   if (user && user.employmentStatus !== EMPLOYMENT_STATUS.INACTIVE) {
     let companyActive = true;
     if (user.company) {
-      const company = await Company.findById(user.company).select('status');
-      companyActive = Boolean(company) && company.status === COMPANY_STATUS.ACTIVE;
+      const company = await Company.findById(user.company).select('status isDemo');
+      companyActive = Boolean(company) && company.status === COMPANY_STATUS.ACTIVE && !company.isDemo;
     }
 
     if (companyActive) {

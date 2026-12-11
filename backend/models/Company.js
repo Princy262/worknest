@@ -19,6 +19,8 @@ const companySchema = new mongoose.Schema(
       enum: Object.values(COMPANY_STATUS),
       default: COMPANY_STATUS.ACTIVE,
     },
+    isDemo: { type: Boolean, default: false }, // true only for the public demo company
+    demoResetAt: { type: Date }, // when the demo data was last rebuilt
   },
   { timestamps: true }
 );

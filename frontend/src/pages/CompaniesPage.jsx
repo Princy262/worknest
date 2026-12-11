@@ -157,7 +157,10 @@ const CompaniesPage = () => {
                             {getInitials(company.name)}
                           </span>
                           <div className="min-w-0">
-                            <p className="font-medium text-dark truncate">{company.name}</p>
+                            <p className="font-medium text-dark truncate">
+                              {company.name}
+                              {company.isDemo && <span className="ml-2 text-xs font-normal text-muted">(demo)</span>}
+                            </p>
                             <p className="text-xs text-muted truncate">{company.domain || 'No domain'}</p>
                           </div>
                         </div>

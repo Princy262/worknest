@@ -8,6 +8,7 @@ import {
   resetPassword,
 } from '../controllers/authController.js';
 import { protect } from '../middleware/authMiddleware.js';
+import { forbidInDemo } from '../middleware/demoMiddleware.js';
 import {
   loginLimiter,
   forgotPasswordLimiter,
@@ -21,6 +22,6 @@ router.post('/logout', logout);
 router.post('/forgot-password', forgotPasswordLimiter, forgotPassword);
 router.post('/reset-password', resetPasswordLimiter, resetPassword);
 router.get('/me', protect, getMe);
-router.put('/change-password', loginLimiter, protect, changePassword);
+router.put('/change-password', loginLimiter, protect, forbidInDemo, changePassword);
 
 export default router;

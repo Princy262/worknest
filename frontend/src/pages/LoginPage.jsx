@@ -1,11 +1,13 @@
 import { useEffect, useState } from 'react';
 import { useDispatch, useSelector } from 'react-redux';
 import { Link, Navigate, useLocation } from 'react-router-dom';
-import { loginUser, clearError } from '../features/auth/authSlice';
+import api from '../api/axios';
+import { loginUser, demoLogin, clearError } from '../features/auth/authSlice';
 import FormField from '../components/FormField';
 import PasswordField from '../components/PasswordField';
 import FullPageLoader from '../components/FullPageLoader';
 import SlowNotice from '../components/SlowNotice';
+import { ROLE_LABELS } from '../constants';
 import logo from '../assets/worknest-logo.png';
 
 const levels = [
@@ -22,11 +24,29 @@ const LoginPage = () => {
 
   const [identifier, setIdentifier] = useState('');
   const [password, setPassword] = useState('');
+  const [demoRoles, setDemoRoles] = useState([]); // empty unless the demo is switched on
+  const [demoRole, setDemoRole] = useState(''); // the demo button that was just clicked
 
   // Clear any old error message when the page opens
   useEffect(() => {
     dispatch(clearError());
   }, [dispatch]);
+
+  // Ask the server whether the demo buttons should be shown
+  useEffect(() => {
+    let cancelled = false;
+
+    api
+      .get('/demo/status')
+      .then((res) => {
+        if (!cancelled && res.data.enabled) setDemoRoles(res.data.roles);
+      })
+      .catch(() => {}); // no demo buttons if the server doesn't answer
+
+    return () => {
+      cancelled = true;
+    };
+  }, []);
 
   if (!initialized) return <FullPageLoader />;
 
@@ -39,6 +59,12 @@ const LoginPage = () => {
   const handleSubmit = (e) => {
     e.preventDefault();
     dispatch(loginUser({ identifier: identifier.trim(), password }));
+  };
+
+  const handleDemo = async (role) => {
+    setDemoRole(role);
+    await dispatch(demoLogin(role));
+    setDemoRole('');
   };
 
   return (
@@ -120,10 +146,38 @@ const LoginPage = () => {
               disabled={loading || !identifier.trim() || !password}
               className="w-full rounded-lg bg-primary hover:bg-primary-hover disabled:opacity-60 disabled:cursor-not-allowed text-white font-medium py-2.5 transition-colors"
             >
-              {loading ? 'Logging in...' : 'Log in'}
+              {loading && !demoRole ? 'Logging in...' : 'Log in'}
             </button>
-            {loading && <SlowNotice />}
+            {loading && !demoRole && <SlowNotice />}
           </form>
+
+          {/* The recruiter demo: shown only when the server has it switched on */}
+          {demoRoles.length > 0 && (
+            <div className="mt-6 rounded-2xl border border-accent bg-accent/20 p-5">
+              <p className="font-semibold text-dark">Just looking around?</p>
+              <p className="text-sm text-muted mb-4">
+                Open a demo company with made-up people. No sign-up needed, and it resets every day.
+              </p>
+              <div className="grid grid-cols-2 gap-3">
+                {demoRoles.map((role) => (
+                  <button
+                    key={role}
+                    type="button"
+                    onClick={() => handleDemo(role)}
+                    disabled={loading}
+                    className="rounded-lg border border-primary text-primary hover:bg-primary hover:text-white disabled:opacity-60 disabled:cursor-not-allowed text-sm font-medium py-2.5 transition-colors"
+                  >
+                    {demoRole === role ? 'Opening...' : `Try as ${ROLE_LABELS[role]}`}
+                  </button>
+                ))}
+              </div>
+              {demoRole && (
+                <div className="mt-3">
+                  <SlowNotice />
+                </div>
+              )}
+            </div>
+          )}
 
           <p className="text-xs text-muted mt-6 text-center">
             Accounts are created by your manager. There is no public sign-up.
