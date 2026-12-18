@@ -16,7 +16,7 @@ const levels = [
   { dot: 'bg-primary', title: 'Company', text: 'One head, one organization' },
   { dot: 'bg-accent', title: 'Departments', text: 'Each with its own head' },
   { dot: 'bg-secondary', title: 'Teams', text: 'Led by their managers' },
-  { dot: 'bg-white', title: 'People', text: 'Everyone in the right place' },
+  { dot: 'bg-white', title: 'Employees', text: 'Everyone in the right place' },
 ];
 
 // What each demo button opens. The names match the demo data in backend/utils/demoService.js.
