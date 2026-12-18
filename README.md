@@ -47,7 +47,7 @@ Platform Owner  (belongs to no company)
 - **Polish:** responsive layout with a mobile menu, session-expiry handling, a friendly cold-start screen, and a 404 page.
 - **Audit log:** the Company Head can see who added, changed, deactivated or reset whom, and when, with search, action and date filters. Entries cannot be edited or deleted, and no password is ever recorded.
 - **Promotions, demotions and transfers:** Company Heads and Department Heads can change someone's role, department or team within strict rules. Empty positions are freed, reporting lines are recalculated, every change is recorded in the audit log, and each person has a position history.
-- **Try it without an account:** demo buttons on the login page open a sandbox company with made-up people (Company Head, Department Head, Team Manager or Employee). It is isolated from real companies, has no passwords or email, caps its size, protects the four demo accounts, and rebuilds itself daily.
+- **Try it without an account:** a "Just looking around? Try the demo" button on the login page opens a choice of four roles in a sandbox company with made-up people. Each role sees only what its position allows. The sandbox is isolated from real companies, has no passwords or email, caps its size, protects its four demo accounts, and rebuilds itself daily.
 
 ## Screens
 
@@ -75,7 +75,7 @@ Platform Owner  (belongs to no company)
 
 ## Testing
 
-The backend has **814 automated tests**. They use Vitest and Supertest against an in-memory MongoDB, so no real database, secret or email service is touched. They check, role by role:
+The backend has **1041 automated tests**. They use Vitest and Supertest against an in-memory MongoDB, so no real database, secret or email service is touched. They check, role by role:
 
 - who can open whose profile, and who appears in each person's list, including search and filter tricks
 - who can edit, deactivate and reset whom, and that every blocked attempt changes nothing

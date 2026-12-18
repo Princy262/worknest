@@ -14,7 +14,7 @@ import {
 import { formatDateTime } from '../utils/format';
 import { describePosition } from '../utils/position';
 
-const PAGE_SIZE = 25;
+const PAGE_SIZE = 10;
 const EMPTY_FILTERS = { search: '', action: '', from: '', to: '' };
 
 const control =

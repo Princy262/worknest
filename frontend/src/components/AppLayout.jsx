@@ -3,8 +3,9 @@ import { Outlet } from 'react-router-dom';
 import Sidebar from './Sidebar';
 import Topbar from './Topbar';
 import DemoBanner from './DemoBanner';
+import NestoLauncher from './NestoLauncher';
 
-// The frame around every page after login: sidebar + top bar + page content.
+// The frame around every page after login: sidebar + top bar + page content + Nesto.
 const AppLayout = () => {
   const [sidebarOpen, setSidebarOpen] = useState(false);
 
@@ -19,6 +20,8 @@ const AppLayout = () => {
           <Outlet />
         </main>
       </div>
+
+      <NestoLauncher />
     </div>
   );
 };

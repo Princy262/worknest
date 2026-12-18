@@ -10,6 +10,7 @@ import userRoutes from './routes/userRoutes.js';
 import departmentRoutes from './routes/departmentRoutes.js';
 import teamRoutes from './routes/teamRoutes.js';
 import { apiLimiter } from './middleware/rateLimiter.js';
+import assistantRoutes from './routes/assistantRoutes.js';
 import { notFound, errorHandler } from './middleware/errorMiddleware.js';
 import auditRoutes from './routes/auditRoutes.js';
 import demoRoutes from './routes/demoRoutes.js';
@@ -41,6 +42,7 @@ app.use('/api/departments', departmentRoutes);
 app.use('/api/teams', teamRoutes);
 app.use('/api/audit', auditRoutes);
 app.use('/api/demo', demoRoutes);
+app.use('/api/assistant', assistantRoutes);
 // These two must stay at the very end
 app.use(notFound);
 app.use(errorHandler);

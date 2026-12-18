@@ -10,6 +10,7 @@ import ChangePositionModal from '../features/employees/ChangePositionModal';
 import StatusBadge from '../components/StatusBadge';
 import Pagination from '../components/Pagination';
 import ConfirmDialog from '../components/ConfirmDialog';
+import MessageModal from '../components/MessageModal';
 import ResetPasswordModal from '../components/ResetPasswordModal';
 import { ROLES, ROLE_LABELS, ROLE_LEVELS, EMPLOYMENT_STATUS, STATUS_LABELS } from '../constants';
 import { getInitials } from '../utils/format';
@@ -50,6 +51,7 @@ const EmployeesPage = () => {
   const [toDeactivate, setToDeactivate] = useState(null);
   const [toReset, setToReset] = useState(null);
   const [toMove, setToMove] = useState(null);
+  const [popup, setPopup] = useState('');
   const [busy, setBusy] = useState(false);
 
   const debouncedSearch = useDebounce(filters.search);
@@ -154,7 +156,7 @@ const EmployeesPage = () => {
       setReloadKey((key) => key + 1);
       reloadLookups();
     } catch (err) {
-      setError(err.response?.data?.message || 'Could not deactivate this user.');
+      setPopup(err.response?.data?.message || 'Could not deactivate this user.');
     } finally {
       setToDeactivate(null);
       setBusy(false);
@@ -464,6 +466,7 @@ const EmployeesPage = () => {
           }}
         />
       )}
+      {popup && <MessageModal message={popup} onClose={() => setPopup('')} />}
     </div>
   );
 };

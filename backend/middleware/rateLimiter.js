@@ -54,3 +54,13 @@ export const demoLoginLimiter = rateLimit({
   legacyHeaders: false,
   message: { message: 'Too many demo logins from this address. Please try again later.' },
 });
+
+// Nesto: at most 10 questions a minute from one address.
+export const assistantLimiter = rateLimit({
+  windowMs: 60 * 1000,
+  limit: 10,
+  skip,
+  standardHeaders: 'draft-7',
+  legacyHeaders: false,
+  message: { message: 'You are asking too fast. Please wait a moment.' },
+});

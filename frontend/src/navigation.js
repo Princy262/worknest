@@ -13,8 +13,8 @@ export const NAV_ITEMS = {
   [ROLES.COMPANY_HEAD]: [
     { label: 'Dashboard', to: '/', icon: LayoutDashboard },
     { label: 'Employees', to: '/employees', icon: Users },
-    { label: 'Departments', to: '/departments', icon: Building2 },
     { label: 'Teams', to: '/teams', icon: Network },
+    { label: 'Departments', to: '/departments', icon: Building2 },
     { label: 'Company', to: '/company', icon: Landmark },
     { label: 'Audit log', to: '/audit', icon: ScrollText },
     profile,

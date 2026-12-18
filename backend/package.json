@@ -9,7 +9,8 @@
     "dev": "nodemon server.js",
     "seed": "node seeds/seed.js",
     "test": "vitest run",
-    "test:watch": "vitest"
+    "test:watch": "vitest",
+    "nesto:redteam": "node scripts/redteam.js"
   },
   "keywords": [],
   "author": "",
