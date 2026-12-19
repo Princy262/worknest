@@ -64,3 +64,13 @@ export const assistantLimiter = rateLimit({
   legacyHeaders: false,
   message: { message: 'You are asking too fast. Please wait a moment.' },
 });
+// Invitations send email, so cap them: 30 an hour per address.
+// Only requests that really send an invitation count.
+export const inviteLimiter = rateLimit({
+  windowMs: 60 * 60 * 1000,
+  limit: 30,
+  skip: (req) => skip() || !(req.body?.invite === true || req.originalUrl.includes('/resend-invite')),
+  standardHeaders: 'draft-7',
+  legacyHeaders: false,
+  message: { message: 'Too many invitations. Please try again later.' },
+});

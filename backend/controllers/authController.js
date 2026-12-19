@@ -206,6 +206,8 @@ export const resetPassword = async (req, res) => {
   user.passwordResetAttempts = 0;
   user.resetRequestCount = 0;
   user.resetRequestWindowStart = undefined;
+  user.inviteSentAt = undefined;
+  user.inviteExpiresAt = undefined;
   await user.save();
 
   res.json({ message: 'Your password has been updated. You can log in now.' });

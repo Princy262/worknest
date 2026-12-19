@@ -61,3 +61,40 @@ If you did not ask for this, you can ignore this email. Your password has not ch
 
   return sendEmail({ to, subject: 'Reset your WorkNest password', html, text });
 };
+
+const oneLine = (text) => String(text).replace(/[\r\n]+/g, ' ').trim();
+
+// The invitation email.
+export const sendInvitationEmail = ({ to, name, inviterName, companyName, link, hours }) => {
+  const firstName = escapeHtml(String(name).trim().split(/\s+/)[0]);
+  const inviter = escapeHtml(oneLine(inviterName));
+  const company = escapeHtml(oneLine(companyName));
+  const safeLink = escapeHtml(link);
+
+  const html = `
+    <div style="font-family: Arial, sans-serif; max-width: 480px; margin: 0 auto; color: #263238;">
+      <h2 style="color: #2D6F6B; margin-bottom: 8px;">WorkNest</h2>
+      <p>Hi ${firstName},</p>
+      <p>${inviter} has added you to ${company} on WorkNest. Choose your password to get started. This link works once and expires in ${hours} hours.</p>
+      <p style="margin: 24px 0;">
+        <a href="${safeLink}" style="background: #2D6F6B; color: #ffffff; padding: 12px 22px; border-radius: 8px; text-decoration: none; font-weight: bold;">Choose my password</a>
+      </p>
+      <p style="font-size: 13px; color: #68777A;">If the button does not work, copy this address into your browser:<br>${safeLink}</p>
+      <p style="font-size: 13px; color: #68777A;">If you were not expecting this, you can ignore this email. Nothing happens until someone opens the link.</p>
+    </div>`;
+
+  const text = `Hi ${String(name).trim().split(/\s+/)[0]},
+
+${oneLine(inviterName)} has added you to ${oneLine(companyName)} on WorkNest. Choose your password to get started. This link works once and expires in ${hours} hours:
+
+${link}
+
+If you were not expecting this, you can ignore this email. Nothing happens until someone opens the link.`;
+
+  return sendEmail({
+    to,
+    subject: `${oneLine(inviterName)} invited you to ${oneLine(companyName)} on WorkNest`,
+    html,
+    text,
+  });
+};

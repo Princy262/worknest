@@ -32,6 +32,7 @@ const describeDetails = (details = {}) => {
   if (details.team) parts.push(`Team: ${details.team}`);
   if (details.head) parts.push(`Head: ${details.head}`);
   if (details.status) parts.push(`Status: ${STATUS_LABELS[details.status] || details.status}`);
+  if (details.invited) parts.push('Invited by email');  
   if (details.changed?.length) parts.push(`Changed: ${details.changed.join(', ')}`);
   return parts.join(' · ') || '-';
 };

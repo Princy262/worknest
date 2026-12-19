@@ -47,6 +47,9 @@ const userSchema = new mongoose.Schema(
     resetRequestCount: { type: Number, default: 0 }, // reset emails requested in the current hour
     resetRequestWindowStart: { type: Date }, // when that hour started
     passwordResetAttempts: { type: Number, default: 0 }, // "same as current password" tries on the current link
+    // Invitations. The secret itself shares the reset-token fields above.
+    inviteSentAt: { type: Date }, // set while an invitation is waiting to be accepted
+    inviteExpiresAt: { type: Date }, // when that invitation's link stops working
 
     // ----- Role and position -----
     role: {
@@ -132,6 +135,14 @@ userSchema.set('toJSON', {
     delete ret.resetRequestCount;
     delete ret.resetRequestWindowStart;
     delete ret.passwordResetAttempts;
+
+    // Someone who has not accepted their invitation yet: is the link still good?
+    if (ret.inviteSentAt && ret.mustChangePassword) {
+      ret.inviteStatus =
+        ret.inviteExpiresAt && new Date(ret.inviteExpiresAt) > new Date() ? 'PENDING' : 'EXPIRED';
+    }
+    delete ret.inviteSentAt;
+    delete ret.inviteExpiresAt;
     return ret;
   },
 });

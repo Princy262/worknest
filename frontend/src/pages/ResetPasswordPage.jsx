@@ -7,6 +7,7 @@ import logo from '../assets/worknest-logo.png';
 const ResetPasswordPage = () => {
   const [searchParams] = useSearchParams();
   const token = searchParams.get('token') || '';
+  const isInvite = searchParams.get('invite') === '1'; // the link came from an invitation email
 
   const [newPassword, setNewPassword] = useState('');
   const [confirmPassword, setConfirmPassword] = useState(''); // frontend only, never sent
@@ -39,8 +40,12 @@ const ResetPasswordPage = () => {
 
         {done ? (
           <div className="bg-surface border border-line rounded-2xl p-6 space-y-4">
-            <h1 className="text-xl font-semibold text-dark">Password updated</h1>
-            <p className="text-sm text-muted">Your new password is ready. You can log in now.</p>
+            <h1 className="text-xl font-semibold text-dark">{isInvite ? 'Your account is ready' : 'Password updated'}</h1>
+            <p className="text-sm text-muted">
+              {isInvite
+                ? 'You can log in now with your email or username and your new password.'
+                : 'Your new password is ready. You can log in now.'}
+            </p>
             <Link
               to="/login"
               className="inline-block rounded-lg bg-primary hover:bg-primary-hover text-white text-sm font-medium px-5 py-2.5 transition-colors"
@@ -58,9 +63,14 @@ const ResetPasswordPage = () => {
           </div>
         ) : (
           <>
-            <h1 className="text-2xl font-semibold text-dark mb-1">Set a new password</h1>
-            <p className="text-muted mb-6">Choose a password you haven't used here before.</p>
-
+            <h1 className="text-2xl font-semibold text-dark mb-1">
+              {isInvite ? 'Welcome to WorkNest' : 'Set a new password'}
+            </h1>
+            <p className="text-muted mb-6">
+              {isInvite
+                ? 'Choose a password to finish setting up your account.'
+                : "Choose a password you haven't used here before."}
+            </p>
             <form onSubmit={handleSubmit} className="bg-surface border border-line rounded-2xl p-6 space-y-5">
               {error && (
                 <div

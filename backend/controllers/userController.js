@@ -2,6 +2,7 @@ import User from '../models/User.js';
 import Department from '../models/Department.js';
 import Team from '../models/Team.js';
 import generateTemporaryPassword from '../utils/generateTemporaryPassword.js';
+import { newInvitation, invitationFields, sendInvitation } from '../utils/invitations.js';
 import makeUsername from '../utils/makeUsername.js';
 import {
   ROLES,
@@ -43,8 +44,10 @@ const pickContact = (contact) => {
 // ------------------------------------------------------------------
 export const createUser = async (req, res) => {
   const actor = req.user; // the logged-in person creating the account
-  const { name, email, employeeId, password, role, designation, contact, department, team } =
-    req.body || {};
+  const { name, email, employeeId, role, designation, contact, department, team } = req.body || {};
+  const invite = req.body?.invite === true; // email an invitation link instead of giving a temporary password
+  // An invited person never sees a password: the server makes a random one that nobody knows
+  const password = invite ? generateTemporaryPassword() : req.body?.password;
 
   // 1. Basic input checks
   if (!isText(name) || !isEmail(email) || !isEmployeeId(employeeId) || !isText(password) || !isText(role)) {
@@ -54,6 +57,9 @@ export const createUser = async (req, res) => {
   }
   if (password.length < 8) {
     return res.status(400).json({ message: 'Password must be at least 8 characters' });
+  }
+  if (invite && req.company?.isDemo) {
+    return res.status(403).json({ message: 'Invitations are switched off in the demo.' });
   }
 
   // 2. Rank rule: only roles below the creator's own
@@ -114,6 +120,8 @@ export const createUser = async (req, res) => {
     reportingManager = (teamDoc && teamDoc.manager) || departmentDoc.head || actor._id;
   }
 
+  const invitation = invite ? newInvitation() : null;
+
   // 5. Save. company, username and mustChangePassword come from the server, never the body.
   const user = await User.create({
     name: name.trim(),
@@ -122,6 +130,7 @@ export const createUser = async (req, res) => {
     username: makeUsername(name, employeeId.trim()),
     password,
     mustChangePassword: true,
+    ...(invitation ? invitationFields(invitation) : {}),
     role,
     designation: isText(designation) ? designation.trim() : undefined,
     contact: pickContact(contact),
@@ -148,8 +157,19 @@ export const createUser = async (req, res) => {
     targetType: AUDIT_TARGET_TYPES.USER,
     target: user._id,
     targetName: user.name,
-    details: { role: user.role, department: departmentDoc.name, team: teamDoc ? teamDoc.name : undefined },
+    details: {
+      role: user.role,
+      department: departmentDoc.name,
+      team: teamDoc ? teamDoc.name : undefined,
+      ...(invitation ? { invited: true } : {}),
+    },
   });
+
+  // An invited person gets their email now. If it cannot be sent, the account still exists and can be re-invited.
+  if (invitation) {
+    const sent = await sendInvitation({ user, token: invitation.token, inviter: actor });
+    return res.status(201).json({ user, invitation: { sent, expiresAt: invitation.expiresAt } });
+  }
 
   res.status(201).json({ user });
 };
@@ -280,7 +300,15 @@ export const updateUser = async (req, res) => {
     target.username = makeUsername(target.name, target.employeeId);
   }
 
-    const changed = changedFields(target);
+  const changed = changedFields(target);
+
+  // A new email address means the old invitation link (sent to the old address) must stop working
+  if (target.isModified('email') && target.inviteSentAt) {
+    target.passwordResetTokenHash = undefined;
+    target.passwordResetExpires = undefined;
+    target.inviteExpiresAt = new Date();
+  }
+
   await target.save();
 
   if (changed.length > 0) {
@@ -376,6 +404,10 @@ export const resetUserPassword = async (req, res) => {
   const temporaryPassword = generateTemporaryPassword();
   target.password = temporaryPassword; // the pre-save hook hashes it
   target.mustChangePassword = true; // they must choose their own at the next login
+  target.passwordResetTokenHash = undefined; // a pending invitation link stops working
+  target.passwordResetExpires = undefined;
+  target.inviteSentAt = undefined;
+  target.inviteExpiresAt = undefined;
   await target.save();
 
     await logAudit({
@@ -389,4 +421,43 @@ export const resetUserPassword = async (req, res) => {
   // The password hash is stripped from "user" automatically. The plain temporary
   // password is returned only here, once, and is never stored.
   res.json({ user: target, temporaryPassword });
+};
+// ------------------------------------------------------------------
+// RESEND AN INVITATION   POST /api/users/:id/resend-invite
+// ------------------------------------------------------------------
+export const resendInvite = async (req, res) => {
+  const { id } = req.params;
+  if (!isId(id)) return res.status(400).json({ message: 'Invalid ID' });
+
+  const target = await User.findById(id);
+
+  // Same answer for "does not exist" and "not allowed"
+  if (!target || !canAccessUser(req.user, target)) {
+    return res.status(404).json({ message: 'User not found' });
+  }
+  if (!canManageUser(req.user, target)) {
+    return res.status(403).json({ message: 'You cannot send an invitation to this person' });
+  }
+  if (target.employmentStatus === EMPLOYMENT_STATUS.INACTIVE) {
+    return res.status(400).json({ message: 'This account is inactive. Reactivate it first.' });
+  }
+  if (!target.inviteSentAt || !target.mustChangePassword) {
+    return res.status(400).json({ message: 'This person has no pending invitation.' });
+  }
+
+  const invitation = newInvitation();
+  target.set(invitationFields(invitation)); // replaces the earlier link, which stops working
+  await target.save();
+
+  const sent = await sendInvitation({ user: target, token: invitation.token, inviter: req.user });
+
+  await logAudit({
+    actor: req.user,
+    action: AUDIT_ACTIONS.USER_INVITED,
+    targetType: AUDIT_TARGET_TYPES.USER,
+    target: target._id,
+    targetName: target.name,
+  });
+
+  res.json({ user: target, invitation: { sent, expiresAt: invitation.expiresAt } });
 };

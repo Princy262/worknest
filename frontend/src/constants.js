@@ -49,6 +49,7 @@ export const AUDIT_ACTION_LABELS = {
   USER_UPDATED: 'Updated a person',
   USER_DEACTIVATED: 'Deactivated a person',
   USER_PASSWORD_RESET: 'Reset a password',
+  USER_INVITED: 'Sent an invitation',
   USER_POSITION_CHANGED: 'Changed a position',
   DEPARTMENT_CREATED: 'Created a department',
   DEPARTMENT_UPDATED: 'Updated a department',

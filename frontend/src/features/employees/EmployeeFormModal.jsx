@@ -1,11 +1,11 @@
 import { useState } from 'react';
 import { useSelector } from 'react-redux';
-import { Copy, Check } from 'lucide-react';
 import api from '../../api/axios';
 import Modal from '../../components/Modal';
 import FormField from '../../components/FormField';
 import SelectField from '../../components/SelectField';
 import GeneratePasswordField from '../../components/GeneratePasswordField';
+import CopyRow from '../../components/CopyRow';
 import { generatePassword } from '../../utils/passwordGenerator';
 import {
   ROLES,
@@ -17,44 +17,14 @@ import {
 
 const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 const EMPLOYEE_ID_PATTERN = /^[A-Za-z0-9]+$/;
+const INVITE_HOURS = 48; // matches backend/utils/invitations.js
 
-// One "label / value / Copy" line in the "Account created" window
-const CopyRow = ({ label, value, mono }) => {
-  const [copied, setCopied] = useState(false);
-
-  const copy = async () => {
-    try {
-      await navigator.clipboard.writeText(value);
-      setCopied(true);
-      setTimeout(() => setCopied(false), 2000);
-    } catch {
-      // Blocked by the browser: the value is still visible to copy by hand.
-    }
-  };
-
-  return (
-    <div className="flex items-center justify-between gap-3 px-4 py-3">
-      <div className="min-w-0">
-        <p className="text-xs text-muted">{label}</p>
-        <p className={`text-sm font-medium text-ink break-all ${mono ? 'font-mono' : ''}`}>{value}</p>
-      </div>
-      <button
-        type="button"
-        onClick={copy}
-        className="shrink-0 flex items-center gap-1.5 rounded-lg border border-line text-ink hover:bg-background text-xs font-medium px-3 py-1.5"
-      >
-        {copied ? <Check size={14} /> : <Copy size={14} />}
-        {copied ? 'Copied' : 'Copy'}
-      </button>
-    </div>
-  );
-};
-
-// Used for both "Add employee" (mode="add") and "Edit" (mode="edit").
+// Used for both 'Add employee' (mode='add') and 'Edit' (mode='edit').
 const EmployeeFormModal = ({ mode, employee, departments, teams, onClose, onSaved }) => {
   const { user: actor } = useSelector((state) => state.auth);
   const isEdit = mode === 'edit';
   const roleOptions = getCreatableRoles(actor.role);
+  const canInvite = !actor.company?.isDemo; // invitations are switched off in the demo
 
   const [form, setForm] = useState(() =>
     isEdit
@@ -83,9 +53,12 @@ const EmployeeFormModal = ({ mode, employee, departments, teams, onClose, onSave
         }
   );
   const [password, setPassword] = useState(() => (isEdit ? '' : generatePassword()));
+  const [method, setMethod] = useState('password'); // 'password' = a temporary password, 'invite' = an emailed link
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState('');
-  const [created, setCreated] = useState(null); // the credentials shown after "Create"
+  const [created, setCreated] = useState(null); // what the result window shows after 'Create'
+
+  const inviting = !isEdit && canInvite && method === 'invite';
 
   const handleChange = (e) => {
     const { name, value } = e.target;
@@ -110,7 +83,7 @@ const EmployeeFormModal = ({ mode, employee, departments, teams, onClose, onSave
     }
     if (isEdit) return '';
 
-    if (password.length < 8) return 'The temporary password must be at least 8 characters.';
+    if (!inviting && password.length < 8) return 'The temporary password must be at least 8 characters.';
     if (form.role === ROLES.DEPT_HEAD && !form.department) return 'Choose the department this person will head.';
     if (form.role === ROLES.TEAM_MANAGER && !form.team) return 'Choose the team this person will manage.';
     if (form.role === ROLES.EMPLOYEE && actor.role === ROLES.COMPANY_HEAD && !form.department) {
@@ -140,7 +113,7 @@ const EmployeeFormModal = ({ mode, employee, departments, teams, onClose, onSave
             emergencyContact: form.emergencyContact.trim(),
           },
         };
-        // Only send the status when it really changed (the backend refuses "INACTIVE" here)
+        // Only send the status when it really changed (the backend refuses 'INACTIVE' here)
         if (form.employmentStatus !== employee.employmentStatus) {
           body.employmentStatus = form.employmentStatus;
         }
@@ -157,10 +130,11 @@ const EmployeeFormModal = ({ mode, employee, departments, teams, onClose, onSave
           name: form.name.trim(),
           email: form.email.trim(),
           employeeId: form.employeeId.trim(),
-          password,
           role: form.role,
           contact,
         };
+        if (inviting) body.invite = true; // no password: the person chooses their own from the emailed link
+        else body.password = password;
         if (form.designation.trim()) body.designation = form.designation.trim();
 
         // Send only what the backend needs for this role
@@ -175,12 +149,22 @@ const EmployeeFormModal = ({ mode, employee, departments, teams, onClose, onSave
         }
 
         const { data } = await api.post('/users', body);
-        setCreated({
-          name: data.user.name,
-          email: data.user.email,
-          username: data.user.username,
-          password,
-        });
+        setCreated(
+          inviting
+            ? {
+                invited: true,
+                sent: Boolean(data.invitation?.sent),
+                name: data.user.name,
+                email: data.user.email,
+                username: data.user.username,
+              }
+            : {
+                name: data.user.name,
+                email: data.user.email,
+                username: data.user.username,
+                password,
+              }
+        );
       }
     } catch (err) {
       setError(
@@ -193,15 +177,57 @@ const EmployeeFormModal = ({ mode, employee, departments, teams, onClose, onSave
     }
   };
 
-  // ----- After "Create": show the new login details once -----
+  // ----- After 'Create' with an invitation -----
+  if (created?.invited) {
+    const finish = () =>
+      onSaved(
+        created.sent
+          ? `Invitation sent to ${created.email}.`
+          : `Account created for ${created.name}. The invitation email could not be sent.`
+      );
+
+    return (
+      <Modal title={created.sent ? 'Invitation sent' : 'Account created, invitation not sent'} onClose={finish}>
+        {created.sent ? (
+          <p className="text-sm text-muted mb-4">
+            We emailed {created.name} a link to choose their own password. It works once and expires in{' '}
+            {INVITE_HOURS} hours. Check the address below: anyone who opens the link can set the password.
+            They show as Invited in the table until they accept.
+          </p>
+        ) : (
+          <div
+            role="alert"
+            className="mb-4 rounded-lg border border-status-inactive/30 bg-status-inactive-soft px-4 py-3 text-sm text-status-inactive-text"
+          >
+            The account was created, but the invitation email could not be sent. Use the Resend invitation
+            icon on their row in the table, or reset their password to give them a temporary one.
+          </div>
+        )}
+        <div className="border border-line rounded-xl divide-y divide-line mb-6">
+          <CopyRow label="Email" value={created.email} />
+          <CopyRow label="Username" value={created.username} />
+        </div>
+        <div className="flex justify-end">
+          <button
+            onClick={finish}
+            className="rounded-lg bg-primary hover:bg-primary-hover text-white text-sm font-medium px-5 py-2.5 transition-colors"
+          >
+            Done
+          </button>
+        </div>
+      </Modal>
+    );
+  }
+
+  // ----- After 'Create' with a temporary password: show the new login details once -----
   if (created) {
     const finish = () => onSaved(`Account created for ${created.name}.`);
 
     return (
       <Modal title="Account created" onClose={finish}>
         <p className="text-sm text-muted mb-4">
-          Share these details with {created.name} securely. The password is shown only now, and they
-          must change it the first time they log in.
+          Share these details with {created.name} securely. The password is shown only now, and they must
+          change it the first time they log in.
         </p>
         <div className="border border-line rounded-xl divide-y divide-line mb-6">
           <CopyRow label="Email" value={created.email} />
@@ -239,8 +265,10 @@ const EmployeeFormModal = ({ mode, employee, departments, teams, onClose, onSave
 
         {isEdit && (
           <p className="text-xs text-muted">
-            Role, department and team can't be changed here. Changing the name or employee ID also
-            updates the username.
+            Role, department and team can't be changed here. Changing the name or employee ID also updates
+            the username.
+            {employee.inviteStatus &&
+              ' Changing the email cancels the invitation that was sent to the old address, so resend it afterwards.'}
           </p>
         )}
 
@@ -270,7 +298,7 @@ const EmployeeFormModal = ({ mode, employee, departments, teams, onClose, onSave
           </SelectField>
         )}
 
-        {/* ----- Add: role and where the person belongs ----- */}
+        {/* ----- Add: role, where the person belongs, and how they get access ----- */}
         {!isEdit && (
           <>
             {roleOptions.length > 1 && (
@@ -370,7 +398,56 @@ const EmployeeFormModal = ({ mode, employee, departments, teams, onClose, onSave
               </SelectField>
             )}
 
-            <GeneratePasswordField value={password} onChange={setPassword} />
+            {/* How does the new person get access? */}
+            <fieldset>
+              <legend className="text-sm font-medium text-ink mb-2">How do they get access?</legend>
+              <div className="space-y-2">
+                <label className="flex items-start gap-2 text-sm text-ink">
+                  <input
+                    type="radio"
+                    name="method"
+                    value="password"
+                    checked={method === 'password'}
+                    onChange={() => setMethod('password')}
+                    className="mt-1 accent-primary"
+                  />
+                  <span>
+                    <span className="font-medium">Give them a temporary password</span>
+                    <span className="block text-xs text-muted">
+                      You see it once and share it yourself. They must change it when they first log in.
+                    </span>
+                  </span>
+                </label>
+                <label className={`flex items-start gap-2 text-sm text-ink ${canInvite ? '' : 'opacity-50'}`}>
+                  <input
+                    type="radio"
+                    name="method"
+                    value="invite"
+                    checked={method === 'invite' && canInvite}
+                    onChange={() => setMethod('invite')}
+                    disabled={!canInvite}
+                    className="mt-1 accent-primary"
+                  />
+                  <span>
+                    <span className="font-medium">Email them an invitation link</span>
+                    <span className="block text-xs text-muted">
+                      They choose their own password from a link that works once and expires in {INVITE_HOURS}{' '}
+                      hours. You never see a password.
+                      {!canInvite && ' Switched off in the demo.'}
+                    </span>
+                  </span>
+                </label>
+              </div>
+            </fieldset>
+
+            {inviting ? (
+              <p className="rounded-lg bg-accent/30 px-4 py-3 text-sm text-dark">
+                An email goes to the address above. Check it carefully: anyone who opens the link can set the
+                password for this account.
+              </p>
+            ) : (
+              <GeneratePasswordField value={password} onChange={setPassword} />
+            )}
           </>
         )}
 
@@ -399,7 +476,7 @@ const EmployeeFormModal = ({ mode, employee, departments, teams, onClose, onSave
             disabled={saving}
             className="rounded-lg bg-primary hover:bg-primary-hover disabled:opacity-60 text-white text-sm font-medium px-5 py-2.5 transition-colors"
           >
-            {saving ? 'Saving...' : isEdit ? 'Save changes' : 'Create account'}
+            {saving ? 'Saving...' : isEdit ? 'Save changes' : inviting ? 'Send invitation' : 'Create account'}
           </button>
         </div>
       </form>

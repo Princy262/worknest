@@ -16,6 +16,7 @@ import { loginWith } from './helpers/auth.js';
 vi.mock('../utils/sendEmail.js', () => ({
   sendEmail: vi.fn(async () => {}),
   sendPasswordResetEmail: vi.fn(async () => {}),
+  sendInvitationEmail: vi.fn(async () => {}),  
 }));
 
 let w; // the world of real companies, to prove the demo never touches them

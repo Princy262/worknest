@@ -12,6 +12,7 @@ import { cookieFor, loginWith, tokenFor } from './helpers/auth.js';
 vi.mock('../utils/sendEmail.js', () => ({
   sendEmail: vi.fn(async () => {}),
   sendPasswordResetEmail: vi.fn(async () => {}),
+  sendInvitationEmail: vi.fn(async () => {}),
 }));
 
 let w;

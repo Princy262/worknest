@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from 'react';
 import { useSelector } from 'react-redux';
-import { Search, UserPlus, Eye, Pencil, UserX, KeyRound, ArrowRightLeft } from 'lucide-react';
+import { Search, UserPlus, Eye, Pencil, UserX, KeyRound, ArrowRightLeft, Send } from 'lucide-react';
 import api from '../api/axios';
 import useDebounce from '../utils/useDebounce';
 import useLookups from '../features/employees/useLookups';
@@ -51,6 +51,7 @@ const EmployeesPage = () => {
   const [toDeactivate, setToDeactivate] = useState(null);
   const [toReset, setToReset] = useState(null);
   const [toMove, setToMove] = useState(null);
+  const [toInvite, setToInvite] = useState(null);
   const [popup, setPopup] = useState('');
   const [busy, setBusy] = useState(false);
 
@@ -162,6 +163,24 @@ const EmployeesPage = () => {
       setBusy(false);
     }
   };
+
+  const confirmResend = async () => {
+    setBusy(true);
+    try {
+      const { data } = await api.post(`/users/${toInvite._id}/resend-invite`);
+      if (data.invitation?.sent) {
+        setNotice(`A new invitation was sent to ${toInvite.email}.`);
+      } else {
+        setPopup('The invitation email could not be sent right now. Please try again in a moment.');
+      }
+      setReloadKey((key) => key + 1);
+    } catch (err) {
+      setPopup(err.response?.data?.message || 'Could not send the invitation.');
+    } finally {
+      setToInvite(null);
+      setBusy(false);
+    }
+  };  
 
   const title = isTeamManager ? 'My Team' : 'Employees';
 
@@ -336,6 +355,17 @@ const EmployeesPage = () => {
                     </td>
                     <td className="px-5 py-3">
                       <StatusBadge status={u.employmentStatus} />
+                      {u.inviteStatus && (
+                        <span
+                          className={`ml-2 inline-block px-2.5 py-1 rounded-full text-xs font-medium ${
+                            u.inviteStatus === 'PENDING'
+                              ? 'bg-secondary/30 text-dark'
+                              : 'bg-status-leave-soft text-status-leave-text'
+                          }`}
+                        >
+                          {u.inviteStatus === 'PENDING' ? 'Invited' : 'Invite expired'}
+                        </span>
+                      )}
                     </td>
                     <td className="px-5 py-3">
                       <div className="flex justify-end gap-1">
@@ -377,6 +407,16 @@ const EmployeesPage = () => {
                             <KeyRound size={17} />
                           </button>
                         )}
+                        {canManage(u) && u.inviteStatus && u.employmentStatus !== EMPLOYMENT_STATUS.INACTIVE && (
+                          <button
+                            onClick={() => setToInvite(u)}
+                            className={`${iconButton} hover:text-primary`}
+                            title="Resend invitation"
+                            aria-label={`Resend the invitation to ${u.name}`}
+                          >
+                            <Send size={17} />
+                          </button>
+                        )}                        
                         {canManage(u) && u.employmentStatus !== EMPLOYMENT_STATUS.INACTIVE && (
                           <button
                             onClick={() => setToDeactivate(u)}
@@ -467,6 +507,17 @@ const EmployeesPage = () => {
         />
       )}
       {popup && <MessageModal message={popup} onClose={() => setPopup('')} />}
+      {toInvite && (
+        <ConfirmDialog
+          title="Send a new invitation?"
+          message={`${toInvite.name} will get a new email at ${toInvite.email}. Any earlier invitation link stops working.`}
+          confirmLabel="Send invitation"
+          tone="primary"
+          busy={busy}
+          onConfirm={confirmResend}
+          onCancel={() => setToInvite(null)}
+        />
+      )}      
     </div>
   );
 };

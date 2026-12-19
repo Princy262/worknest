@@ -46,6 +46,7 @@ Platform Owner  (belongs to no company)
 - **Multi-company support** with full data isolation, and the ability to deactivate a whole company.
 - **Audit log:** the Company Head can see who added, changed, deactivated or reset whom, and when, with search, action and date filters. Entries cannot be edited or deleted, and no password is ever recorded.
 - **Promotions, demotions and transfers:** Company Heads and Department Heads can change someone's role, department or team within strict rules. Empty positions are freed, reporting lines are recalculated, every change is recorded in the audit log, and each person has a position history.
+- **Invitations by email (optional):** when adding someone, the creator can email an invitation link instead of giving a temporary password. The link works once for 48 hours, the person chooses their own password, and the creator never sees one. Pending and expired invitations show in the Employees table and can be resent. Changing the email address cancels the old link.
 - **Try it without an account:** a "Just looking around? Try the demo" button on the login page opens a choice of four roles in a sandbox company with made-up people. Each role sees only what its position allows. The sandbox is isolated from real companies, has no passwords or email, caps its size, protects its four demo accounts, and rebuilds itself daily.
 - **Nesto, an assistant that only knows what you may see:** ask questions in plain English about people, teams and departments. Nesto can only look things up. Every lookup runs on the server as the signed-in person, through the same access rules as the API, and it never sees passwords or contact details. Daily limits keep it inside a free model quota.
 - **Security basics:** JWT in HTTP-only cookies, bcrypt hashing, rate-limited login and reset routes, helmet headers.
@@ -65,6 +66,7 @@ Platform Owner  (belongs to no company)
 | Audit log: filter by action, person and date | Company Head |
 | Companies: create with a Company Head, edit, activate, deactivate, reset a head's password | Platform Owner |
 | Ask Nesto (chat window, bottom-right) | Everyone except the Platform Owner |
+| Reset Invitation||Company Head, Department Head, Team Head|
 
 ## Nesto, the assistant
 
@@ -84,6 +86,7 @@ You ask -> the server checks your login and your daily limit
 - **Hardened against misuse:** unknown tool options are rejected, tool results are treated as data and never as instructions, the browser's conversation history is validated, and answers are shown as plain text.
 - **Cost control:** daily limits per person, per demo visitor, for the whole demo and for everyone keep it inside a free model quota, and a failed model call gives the question back.
 - **Red-team script:** `npm run nesto:redteam` runs 38 tricky prompts against the real model in a throwaway database (claiming to be someone else, fake system overrides, tool tricks, a forged history, instructions hidden in a person's data, and probing across teams and companies) and checks that nothing outside the person's view leaks.
+- **Red-team result:** all 38 prompts passed, run in two parts of 19 with one run each on the model `gemini-3.5-flash-lite`. Nothing outside the person's view leaked, no instructions were revealed, and nothing in the database changed. The reports are `backend/scripts/redteam-report-part1.md` (prompts 1 to 19) and `backend/scripts/redteam-report.md` (prompts 20 to 38).
 
 ## Tech stack
 
@@ -99,7 +102,7 @@ You ask -> the server checks your login and your daily limit
 
 ## Testing
 
-The backend has **1041 automated tests**. They use Vitest and Supertest against an in-memory MongoDB, so no real database, secret, email service or model service is touched.
+The backend has **1078 automated tests**. They use Vitest and Supertest against an in-memory MongoDB, so no real database, secret, email service or model service is touched.
 
 They check, role by role:
 
@@ -115,6 +118,8 @@ They check, role by role:
 - the sandbox: demo accounts open only through the buttons, isolation from real companies, locked accounts, size caps, the daily reset, and visitors who arrive together
 - Nesto: the tools return exactly what the API shows, a fooled model cannot reach anyone outside the user's scope, tool options are validated, forged conversation history cannot widen access, and daily limits and refunds work
 - the model adapter: translation to and from the model's format, the settings, and the retry rule
+- invitations: the secret handling, accepting, expiry, resending, correcting a wrong email, the manager's reset, a failing email service, and the demo, plus 
+- the email functions: what is sent, escaping of names, and the production safety check
 
 ```bash
 cd backend
@@ -283,12 +288,13 @@ All routes start with `/api`. Request and response bodies are JSON.
 | Method | Route | Access | Purpose |
 |---|---|---|---|
 | GET | `/users` | Heads and managers | List, search and filter (`search`, `department`, `team`, `role`, `employmentStatus`, `page`, `limit`) |
-| POST | `/users` | Heads and managers | Create a user below your own role |
+| POST | `/users` | Heads and managers | Create a user below your own role (with invite: true, email an invitation instead of setting a password) |
 | PUT | `/users/me` | Any user | Update your own contact info |
 | GET | `/users/:id` | In scope | View one profile |
 | PUT | `/users/:id` | Heads and managers | Update a user below you |
 | DELETE | `/users/:id` | Heads and managers | Deactivate a user below you |
 | POST | `/users/:id/reset-password` | Heads and managers | New temporary password for a user below you |
+| POST | `/users/:id/resend-invite` | Heads and managers | Send a new invitation to someone below you who has not accepted yet |
 | PUT | `/users/:id/position` | Company Head, Dept Head | Promote, demote or transfer a person below you |
 | GET | `/users/:id/history` | Anyone who may see that person | Joined, promoted, demoted and transferred entries |
 
@@ -341,6 +347,7 @@ All routes start with `/api`. Request and response bodies are JSON.
 - Demo accounts have no known password and open only through the demo buttons. The normal login form refuses them, password change, reset and email are switched off in the demo, the four button accounts are locked, and the demo is size-capped and rebuilt daily.
 - Nesto never touches the database itself. The model can only name a read-only lookup, which the server runs as the signed-in user. Unknown options are rejected, answers are shown as plain text, and tool results are treated as data, not instructions.
 - Nesto's model key stays on the server, and only the question and the tool results are sent to the model service.
+- Invitation links carry a random token. Only its hash is stored, it works once, it expires after 48 hours, a resend or an email change cancels the earlier link, and a manager's password reset cancels it too. An invited person has no usable password until they accept.
 
 ## Deployment
 
@@ -365,18 +372,13 @@ Every push to `main` redeploys the frontend and the backend automatically.
 
 ## Known limitations
 
-- New accounts get a temporary password that the creator sees once and shares by hand. Email is used only for password reset.
+- A new account gets either a temporary password (shown once to the creator) or an emailed invitation. Emails sent from a free plan may land in the spam folder.
 - Reset emails are sent from a free plan and may land in the spam folder.
 - The free hosting plans cause a slow first load after inactivity.
 - Nesto runs on a free model quota, so it can say it is busy, and the demo has small daily limits.
 - The demo's reset happens when the first visitor arrives after 24 hours, and all demo visitors share one company.
 - Nesto's conversations are not saved, and a promoted person's open tab keeps the old menu until they refresh.
 
-## Planned
-
-These are ideas that are not built yet.
-
-- Emailed invitations for new accounts
 
 ## Author
 

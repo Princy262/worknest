@@ -7,11 +7,13 @@ import {
   updateMyProfile,
   deactivateUser,
   resetUserPassword,
+  resendInvite,
 } from '../controllers/userController.js';
 import { changePosition, getPositionHistory } from '../controllers/positionController.js';
 import { protect } from '../middleware/authMiddleware.js';
 import { authorizeRoles } from '../middleware/roleMiddleware.js';
 import { forbidInDemo, demoCap, guardDemoAnchors } from '../middleware/demoMiddleware.js';
+import { inviteLimiter } from '../middleware/rateLimiter.js';
 import { DEMO_LIMITS } from '../utils/demoService.js';
 import User from '../models/User.js';
 import { ROLES } from '../utils/constants.js';
@@ -31,12 +33,13 @@ router.param('id', guardDemoAnchors);
 router
   .route('/')
   .get(managers, getUsers)
-  .post(managers, demoCap(User, DEMO_LIMITS.users, 'people'), createUser);
+  .post(managers, inviteLimiter, demoCap(User, DEMO_LIMITS.users, 'people'), createUser);
 
-// "/me" MUST come before "/:id", or Express would treat "me" as an id
+// '/me' MUST come before '/:id', or Express would treat 'me' as an id
 router.put('/me', updateMyProfile);
 
 router.post('/:id/reset-password', managers, forbidInDemo, resetUserPassword);
+router.post('/:id/resend-invite', managers, forbidInDemo, inviteLimiter, resendInvite);
 router.put('/:id/position', heads, changePosition);
 router.get('/:id/history', getPositionHistory);
 
