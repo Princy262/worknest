@@ -326,22 +326,53 @@ export const updateUser = async (req, res) => {
 };
 
 // ------------------------------------------------------------------
-// UPDATE MY OWN CONTACT INFO   PUT /api/users/me
+// UPDATE MY OWN DETAILS   PUT /api/users/me
+// Contact details and availability (ACTIVE or ON_LEAVE). Nothing else.
 // ------------------------------------------------------------------
 export const updateMyProfile = async (req, res) => {
   const updates = pickContact(req.body?.contact);
+  const { employmentStatus } = req.body || {};
+  const changingStatus = employmentStatus !== undefined;
 
-  if (Object.keys(updates).length === 0) {
+  if (Object.keys(updates).length === 0 && !changingStatus) {
     return res.status(400).json({
-      message: `Send at least one contact field: ${CONTACT_FIELDS.join(', ')}`,
+      message: `Send at least one contact field (${CONTACT_FIELDS.join(', ')}) or employmentStatus`,
     });
   }
 
+  if (changingStatus) {
+    // If a demo account went on leave, the demo would think it was broken and rebuild itself
+    if (req.company?.isDemo) {
+      return res.status(403).json({ message: 'Changing your status is switched off in the demo.' });
+    }
+    if (employmentStatus === EMPLOYMENT_STATUS.INACTIVE) {
+      return res.status(400).json({ message: 'You cannot deactivate yourself. Ask your manager.' });
+    }
+    if (![EMPLOYMENT_STATUS.ACTIVE, EMPLOYMENT_STATUS.ON_LEAVE].includes(employmentStatus)) {
+      return res.status(400).json({ message: 'Choose ACTIVE or ON_LEAVE.' });
+    }
+  }
+
   const user = await User.findById(req.user._id);
+  const statusChanged = changingStatus && user.employmentStatus !== employmentStatus;
+
+  if (statusChanged) user.employmentStatus = employmentStatus;
   for (const [field, value] of Object.entries(updates)) {
     user.set(`contact.${field}`, value);
   }
   await user.save();
+
+  // Contact edits are private to the person and are not recorded. A status change is, because managers can see it.
+  if (statusChanged) {
+    await logAudit({
+      actor: req.user,
+      action: AUDIT_ACTIONS.USER_UPDATED,
+      targetType: AUDIT_TARGET_TYPES.USER,
+      target: user._id,
+      targetName: user.name,
+      details: { changed: ['employmentStatus'], status: user.employmentStatus },
+    });
+  }
 
   res.json({ user });
 };

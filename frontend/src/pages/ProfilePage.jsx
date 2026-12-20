@@ -6,14 +6,17 @@ import api from '../api/axios';
 import { fetchCurrentUser } from '../features/auth/authSlice';
 import StatusBadge from '../components/StatusBadge';
 import FormField from '../components/FormField';
-import { ROLES, ROLE_LABELS } from '../constants';
+import { ROLES, ROLE_LABELS, EMPLOYMENT_STATUS, STATUS_LABELS } from '../constants';
 import { getInitials } from '../utils/format';
 
-// One "label ........ value" line
+// The two choices a person has for their own status
+const AVAILABILITY = [EMPLOYMENT_STATUS.ACTIVE, EMPLOYMENT_STATUS.ON_LEAVE];
+
+// One 'label ........ value' line
 const Row = ({ label, value }) => (
   <div className="flex justify-between gap-4 px-5 py-3 text-sm">
     <dt className="text-muted">{label}</dt>
-    <dd className="font-medium text-ink text-right wrap-break-word">{value || '-'}</dd>
+    <dd className="font-medium text-ink text-right break-words">{value || '-'}</dd>
   </div>
 );
 
@@ -21,7 +24,7 @@ const ProfilePage = () => {
   const dispatch = useDispatch();
   const { user } = useSelector((state) => state.auth);
 
-  // The backend's /users/me route is closed to the Platform Owner, so the page is read-only for them.
+  // The Platform Owner has no profile of this kind, so the page is read-only for them.
   const canEditContact = user.role !== ROLES.PLATFORM_OWNER;
 
   const [editing, setEditing] = useState(false);
@@ -29,6 +32,10 @@ const ProfilePage = () => {
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState('');
   const [success, setSuccess] = useState('');
+
+  const [statusSaving, setStatusSaving] = useState(false);
+  const [statusMessage, setStatusMessage] = useState('');
+  const [statusError, setStatusError] = useState('');
 
   const startEditing = () => {
     setForm({
@@ -60,6 +67,28 @@ const ProfilePage = () => {
     }
   };
 
+  const changeStatus = async (next) => {
+    if (next === user.employmentStatus || statusSaving) return;
+
+    setStatusSaving(true);
+    setStatusError('');
+    setStatusMessage('');
+
+    try {
+      await api.put('/users/me', { employmentStatus: next });
+      await dispatch(fetchCurrentUser());
+      setStatusMessage(
+        next === EMPLOYMENT_STATUS.ACTIVE
+          ? 'You are marked as active.'
+          : 'You are marked as on leave. Your manager can see this.'
+      );
+    } catch (err) {
+      setStatusError(err.response?.data?.message || 'Could not change your status.');
+    } finally {
+      setStatusSaving(false);
+    }
+  };
+
   const workInfo = [
     ['Name', user.name],
     ['Employee ID', user.employeeId],
@@ -81,11 +110,59 @@ const ProfilePage = () => {
           <h1 className="text-xl font-semibold text-dark truncate">{user.name}</h1>
           <p className="text-muted text-sm">
             {ROLE_LABELS[user.role]}
-            {user.designation ? ` · ${user.designation}` : ''}
+            {user.designation && user.designation !== ROLE_LABELS[user.role] ? ` · ${user.designation}` : ''}
           </p>
         </div>
         <StatusBadge status={user.employmentStatus} />
       </div>
+
+      {/* Availability: the person marks themselves active or on leave */}
+      {canEditContact && (
+        <section className="bg-surface border border-line rounded-2xl p-5 mb-6">
+          <div className="flex flex-wrap items-center justify-between gap-4">
+            <div>
+              <h2 className="font-semibold text-dark">Availability</h2>
+              <p className="text-xs text-muted">
+                Tell your manager when you are on leave. You can change this whenever you like.
+              </p>
+            </div>
+
+            <div role="group" aria-label="Availability" className="inline-flex rounded-lg border border-line bg-background p-1">
+              {AVAILABILITY.map((status) => {
+                const selected = user.employmentStatus === status;
+                return (
+                  <button
+                    key={status}
+                    type="button"
+                    onClick={() => changeStatus(status)}
+                    disabled={statusSaving}
+                    aria-pressed={selected}
+                    className={`rounded-md px-4 py-1.5 text-sm font-medium transition-colors disabled:opacity-60 ${
+                      selected ? 'bg-primary text-white' : 'text-ink hover:bg-surface'
+                    }`}
+                  >
+                    {STATUS_LABELS[status]}
+                  </button>
+                );
+              })}
+            </div>
+          </div>
+
+          {statusMessage && (
+            <div className="mt-4 rounded-lg border border-status-active/30 bg-status-active-soft px-4 py-3 text-sm text-status-active-text">
+              {statusMessage}
+            </div>
+          )}
+          {statusError && (
+            <div
+              role="alert"
+              className="mt-4 rounded-lg border border-status-inactive/30 bg-status-inactive-soft px-4 py-3 text-sm text-status-inactive-text"
+            >
+              {statusError}
+            </div>
+          )}
+        </section>
+      )}
 
       <div className="grid gap-6 lg:grid-cols-2">
         {/* Work information (read-only) */}

@@ -38,6 +38,7 @@ Platform Owner  (belongs to no company)
 - **Server-made usernames:** first name + employee ID (for example `Rahul123`).
 - **Temporary passwords** from a built-in generator (secure randomness, adjustable length and character groups), shown once, with a **forced password change** on first login.
 - **Forgot password:** an emailed link that works once and expires after 15 minutes. The link goes only to the email address stored on the account. The new password must differ from the current one, and the answer is identical whether or not the account exists.
+- **Availability:** everyone can mark themselves Active or On leave from My Profile, and managers see it in the Employees table. Only a manager can deactivate someone, and the change is recorded in the audit log.
 - **Password reset by a manager:** managers can reset the password of anyone below them, and the Platform Owner can reset a Company Head's. The person must choose a new password at their next login.
 - **Sessions end when a password changes:** any older login stops working, after a reset or a change.
 - **Self-service profile:** employees edit their own contact information and password. Everything else is locked.
@@ -102,7 +103,7 @@ You ask -> the server checks your login and your daily limit
 
 ## Testing
 
-The backend has **1078 automated tests**. They use Vitest and Supertest against an in-memory MongoDB, so no real database, secret, email service or model service is touched.
+The backend has **1103 automated tests**. They use Vitest and Supertest against an in-memory MongoDB, so no real database, secret, email service or model service is touched.
 
 They check, role by role:
 
@@ -111,6 +112,7 @@ They check, role by role:
 - that nobody can create a role at or above their own, or place someone in another company
 - login, the forced password change, and changing a password
 - the whole forgot-password flow: single-use and expiring links, hashed tokens, rate limits, and older sessions ending
+- self-service availability: who can change their own status, what is refused, that nothing else slips in, the audit entry, and the demo
 - departments and teams: who may see, create, rename and delete them, and that other departments and companies cannot be touched
 - the Platform Owner: creating a company together with its head (and undoing it when the head cannot be created), deactivating a company, resetting a Company Head's password, and never reaching any company's data
 - the audit log: every action leaves one correct entry, no secret is stored, blocked attempts leave none, and only a Company Head can read it, only for their own company
@@ -289,7 +291,7 @@ All routes start with `/api`. Request and response bodies are JSON.
 |---|---|---|---|
 | GET | `/users` | Heads and managers | List, search and filter (`search`, `department`, `team`, `role`, `employmentStatus`, `page`, `limit`) |
 | POST | `/users` | Heads and managers | Create a user below your own role (with invite: true, email an invitation instead of setting a password) |
-| PUT | `/users/me` | Any user | Update your own contact info |
+| PUT | `/users/me` | Any user | Update your own contact info and availability (ACTIVE or ON_LEAVE) |
 | GET | `/users/:id` | In scope | View one profile |
 | PUT | `/users/:id` | Heads and managers | Update a user below you |
 | DELETE | `/users/:id` | Heads and managers | Deactivate a user below you |
