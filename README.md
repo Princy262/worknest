@@ -10,6 +10,48 @@ Click **Just looking around? Try the demo** on the login page to explore every r
 
 > The backend runs on a free plan and goes to sleep when idle, so the first load after a quiet period can take up to a minute. The app shows a "waking the server up" message while it starts, and is fast again afterwards. Accounts are created by an administrator, so there is no public sign-up. Use the demo button to look around as a Company Head, Department Head, Team Manager or Employee, or run the project locally with the sample data (see below).
 
+## Screenshots
+
+### From the live demo (you can try these yourself)
+
+| Login and demo | Company Head dashboard |
+|---|---|
+| ![Login page with the demo button](docs/screenshots/01-login-demo.png) | ![Company Head dashboard](docs/screenshots/02-dashboard.png) |
+
+| Employees | Nesto answering |
+|---|---|
+| ![Employees table](docs/screenshots/03-employees.png) | ![Nesto answering a question](docs/screenshots/04-nesto-answer.png) |
+
+| Nesto refusing to look outside its scope |
+|---|
+| ![Nesto refusing to show another team](docs/screenshots/05-nesto-refusal.png) |
+
+### From a local sample company (features the public demo switches off)
+
+| Adding someone: temporary password or invitation | Position history |
+|---|---|
+| ![Add employee window](docs/screenshots/06-add-employee.png) | ![A person's position history](docs/screenshots/07-position-history.png) |
+
+| Audit log | Availability on My Profile |
+|---|---|
+| ![Audit log](docs/screenshots/08-audit-log.png) | ![My Profile with the availability toggle](docs/screenshots/09-my-profile.png) |
+
+| Forgot password | Manager password reset |
+|---|---|
+| ![Forgot password page](docs/screenshots/10-forgot-password.png) | ![Password reset result](docs/screenshots/11-reset-result.png) |
+
+| Platform Owner: companies |
+|---|
+| ![Companies page](docs/screenshots/12-companies.png) |
+
+### On a phone
+
+| Login | Menu | Nesto |
+|---|---|---|
+| ![Login on mobile](docs/screenshots/m1-login.png) | ![Menu on mobile](docs/screenshots/m2-menu.png) | ![Nesto on mobile](docs/screenshots/m3-nesto.png) |
+
+The sample-company screenshots come from a local install with the seeded sample data, because the public demo switches off password, invitation and status features.
+
 ## Hierarchy
 
 ```text

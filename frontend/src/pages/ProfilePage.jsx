@@ -16,7 +16,7 @@ const AVAILABILITY = [EMPLOYMENT_STATUS.ACTIVE, EMPLOYMENT_STATUS.ON_LEAVE];
 const Row = ({ label, value }) => (
   <div className="flex justify-between gap-4 px-5 py-3 text-sm">
     <dt className="text-muted">{label}</dt>
-    <dd className="font-medium text-ink text-right break-words">{value || '-'}</dd>
+    <dd className="font-medium text-ink text-right wrap-break-word">{value || '-'}</dd>
   </div>
 );
 
